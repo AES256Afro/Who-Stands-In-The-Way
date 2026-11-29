@@ -69,9 +69,16 @@ async function photoData(url) {
 	} catch { return null; }
 }
 
-// p: politician row plus stance and finance fields (see cardData in src/index.ts).
-export async function renderCard(p, host) {
+// Card sizes in pixels on the 1200x630 image (admin: Site look → Share card). Link previews and the hover
+// card show the image at a third of its size or less, so the defaults are large.
+export const CARD_DEFAULT = { name: 76, role: 32, banner: 44, chip_label: 18, chip_value: 32, facts: 30, phone: 34, photo: 300, footer: 26, sources: 1 };
+export const CARD_RANGE = { name: [40, 110], role: [18, 48], banner: [24, 64], chip_label: [12, 30], chip_value: [18, 48], facts: [18, 48],
+	phone: [18, 52], photo: [160, 400], footer: [16, 40], sources: [0, 1] };
+
+// p: politician row plus stance and finance fields (see cardData in src/index.ts); cs: card sizes.
+export async function renderCard(p, host, cs = {}) {
 	await ready();
+	cs = { ...CARD_DEFAULT, ...cs };
 	const st = HEADLINE[p.stance] ? p.stance : "unknown";
 	const photo = p.photo_data || (await photoData(p.photo_url));
 	const initials = ((p.first || p.name || "?")[0] + ((p.last || "")[0] || "")).toUpperCase();
@@ -82,61 +89,51 @@ export async function renderCard(p, host) {
 	if (p.emp > 0) facts.push(`${money(p.emp)} from health-industry employees`);
 	if (!facts.length && p.raised > 0) facts.push(`${money(p.raised)} raised in ${p.state_money ? "their latest campaign" : "2025-26"}`);
 	const ta = (() => { try { return JSON.parse(p.trackaipac || "null"); } catch { return null; } })();
-	const chips = p.highlights || [];
-	const hasIsrael = chips.some((c) => c.label === "Israel lobby money");
-	if (hasIsrael) {
-		// shown as a chip instead
-	} else if ((p.chamber === "house" || p.chamber === "senate") && ta?.status) {
+	const chips = (p.highlights || []).slice(0, 4);
+	if (!chips.some((c) => c.label === "Israel lobby money") && (p.chamber === "house" || p.chamber === "senate") && ta?.status) {
 		// Same wording as aipacLine() in src/client/badges.js: Track AIPAC's total first.
-		facts.push(ta.status === "funded" && ta.total > 0 ? `Israel lobby total: ${money(ta.total)} (Track AIPAC)`
-			: ta.status === "rejects" ? "Rejects AIPAC money (Track AIPAC)" : "No pro-Israel PAC money (Track AIPAC)");
-	} else if (p.chamber === "house" || p.chamber === "senate") {
-		// Same wording as aipacLine(p, money, { compact: true }) in src/client/badges.js.
-		const c = (() => { try { return JSON.parse(p.israel_career || "null"); } catch { return null; } })() || {};
-		const bits = [];
-		if (c.for > 0) bits.push(`${money(c.for)} from AIPAC and other pro-Israel PACs since ${c.first_cycle - 1}`);
-		if (c.vs_opponents > 0) bits.push(`${money(c.vs_opponents)} spent against their opponents`);
-		if (c.against > 0) bits.push(`${money(c.against)} spent against them`);
-		if (bits.length) facts.push(...bits); else facts.push("No AIPAC or pro-Israel PAC money on record");
+		facts.push(ta.status === "funded" && ta.total > 0 ? `Israel lobby: ${money(ta.total)} (Track AIPAC)`
+			: ta.status === "rejects" ? "Rejects AIPAC money" : "No pro-Israel PAC money");
 	}
-	const tight = chips.length > 0 || facts.length > 2 || facts.join("").length > 110;
-	const tighter = facts.length > 3 || (chips.length > 0 && facts.length > 2);
 	const TONE = { paid: C.opposes, clean: C.supports };
-	// Highlight chips (admin: Site look → Highlights): policy stances and money flags, up to four in a row.
+	const W = 1200, H = 630, PAD = 44, strip = 16, footH = Math.round(cs.footer * 2.4);
+	const colW = W - PAD * 2 - cs.photo - 36;
+	// Long names step down so they stay on one or two lines at the chosen size.
+	const nameSize = Math.round(cs.name * (p.name.length > 24 ? 0.72 : p.name.length > 17 ? 0.86 : 1));
+	const head = HEADLINE[st];
+	const bannerSize = Math.round(cs.banner * (head.length > 34 ? 0.8 : 1));
 	const chipRow = chips.length ? el("div", { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
-		chips.slice(0, 4).map((c) => el("div", { flexDirection: "column", background: TONE[c.tone] || C[c.tone] || C.unknown, borderRadius: 10,
-			padding: "6px 14px", marginRight: 10, marginBottom: 8, maxWidth: 420 },
-			el("div", { fontSize: 14, fontWeight: 600, color: "#ffffff", opacity: 0.85 }, c.label.toUpperCase()),
-			el("div", { fontSize: 22, fontWeight: 800, color: "#ffffff" }, c.value)))) : null;
-	const nameSize = p.name.length > 26 ? 44 : p.name.length > 18 ? 50 : 56;
-	const src = (st === "unknown" ? "No public position found yet." : "Sources on the profile.")
-		+ (p.state_money ? " State campaign finance records." : " FEC data, 2025-26 cycle; Israel lobby total from Track AIPAC.");
+		chips.map((c) => el("div", { flexDirection: "column", background: TONE[c.tone] || C[c.tone] || C.unknown, borderRadius: 12,
+			padding: `${Math.round(cs.chip_value * 0.2)}px ${Math.round(cs.chip_value * 0.45)}px`, marginRight: 10, marginBottom: 10 },
+			el("div", { fontSize: cs.chip_label, fontWeight: 700, color: "#ffffff", opacity: 0.9 }, c.label.toUpperCase()),
+			el("div", { fontSize: cs.chip_value, fontWeight: 800, color: "#ffffff", lineHeight: 1.1 }, c.value)))) : null;
+	const src = p.state_money ? "Sources on the profile · state campaign finance records" : "Sources on the profile · FEC, Track AIPAC";
 
-	const tree = el("div", { width: 1200, height: 630, flexDirection: "column", background: C.bg, fontFamily: "Sans", color: C.ink },
-		el("div", { height: 14, width: 1200, background: C[st] }),
-		el("div", { flexDirection: "column", padding: "42px 56px 0 56px", flexGrow: 1 },
-			el("div", { fontFamily: "Serif", fontSize: 26, fontWeight: 700 }, "Who Stands", el("span", { color: C.opposes, marginLeft: 8 }, "In The Way")),
-			el("div", { marginTop: 30, flexDirection: "row" },
-				el("div", { width: 190, height: 228, borderRadius: 18, overflow: "hidden", background: C.panel, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-					photo
-						? { type: "img", props: { src: photo, width: 190, height: 228, style: { width: 190, height: 228, objectFit: "cover", objectPosition: "center 25%" } } }
-						: el("div", { fontSize: 64, fontWeight: 800, color: C.ink3 }, initials)),
-				el("div", { flexDirection: "column", marginLeft: 40, width: 858 },
-					el("div", { fontFamily: "Serif", fontWeight: 700, fontSize: nameSize, lineHeight: 1.08 }, p.name),
-					el("div", { marginTop: 10, fontSize: 26, fontWeight: 600, color: C[p.party] || C.ink2 }, `${PARTY[p.party] || p.party || ""} · ${role}`),
-					el("div", { marginTop: chips.length ? 14 : 20, background: C[st], borderRadius: 14, padding: chips.length ? "10px 20px" : "16px 24px",
-						fontSize: chips.length ? (HEADLINE[st].length > 34 ? 26 : 32) : (HEADLINE[st].length > 34 ? 32 : 40), fontWeight: 800, color: "#ffffff" }, HEADLINE[st]),
-					chipRow,
-					el("div", { flexDirection: "column", marginTop: chips.length ? 8 : 22 },
-						facts.map((t) => el("div", { fontSize: tighter ? 22 : tight ? 25 : 28, fontWeight: 600, marginBottom: tighter ? 3 : tight ? 5 : 8 }, t)),
-						p.phone ? el("div", { fontSize: chips.length ? 26 : 30, fontWeight: 600, color: C.supports, marginTop: 4 }, `Call: ${p.phone}`) : null)))),
-		el("div", { flexDirection: "column", padding: "0 56px 40px 56px" },
-			el("div", { fontSize: 17, color: C.ink3 }, src),
-			el("div", { height: 2, background: C.line, marginTop: 10, marginBottom: 12 }),
-			el("div", { fontSize: 22, fontWeight: 600, color: C.ink2 }, `Find your members and where they stand: ${host}`)));
+	const tree = el("div", { width: W, height: H, flexDirection: "column", background: C.bg, fontFamily: "Sans", color: C.ink },
+		el("div", { height: strip, width: W, background: C[st] }),
+		// Fixed height so the footer always shows; sizes too large for the card get cut off (the admin preview shows it).
+		el("div", { flexDirection: "row", padding: `${PAD - 8}px ${PAD}px 0 ${PAD}px`, height: H - strip - footH, flexShrink: 0, overflow: "hidden" },
+			el("div", { width: cs.photo, height: Math.round(cs.photo * 1.2), borderRadius: 20, overflow: "hidden", background: C.panel, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+				photo
+					? { type: "img", props: { src: photo, width: cs.photo, height: Math.round(cs.photo * 1.2), style: { width: cs.photo, height: Math.round(cs.photo * 1.2), objectFit: "cover", objectPosition: "center 25%" } } }
+					: el("div", { fontSize: Math.round(cs.photo / 3), fontWeight: 800, color: C.ink3 }, initials)),
+			el("div", { flexDirection: "column", marginLeft: 36, width: colW },
+				el("div", { fontFamily: "Serif", fontWeight: 700, fontSize: nameSize, lineHeight: 1.02 }, p.name),
+				el("div", { marginTop: 8, fontSize: cs.role, fontWeight: 600, color: C[p.party] || C.ink2 }, `${PARTY[p.party] || p.party || ""} · ${role}`),
+				el("div", { marginTop: 14, background: C[st], borderRadius: 14, padding: `${Math.round(bannerSize * 0.28)}px ${Math.round(bannerSize * 0.5)}px`,
+					fontSize: bannerSize, fontWeight: 800, color: "#ffffff", lineHeight: 1.1 }, head),
+				chipRow,
+				el("div", { flexDirection: "column", marginTop: chips.length ? 4 : 14 },
+					facts.slice(0, chips.length ? 2 : 3).map((t) => el("div", { fontSize: cs.facts, fontWeight: 600, marginBottom: 4, lineHeight: 1.15 }, t)),
+					p.phone ? el("div", { fontSize: cs.phone, fontWeight: 700, color: C.supports, marginTop: 4 }, `Call ${p.phone}`) : null))),
+		el("div", { height: footH, flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: `0 ${PAD}px`, borderTop: `2px solid ${C.line}` },
+			el("div", { flexDirection: "row", alignItems: "baseline", fontSize: cs.footer, fontWeight: 700 },
+				el("span", { fontFamily: "Serif", color: C.ink }, "Who Stands"), el("span", { fontFamily: "Serif", color: C.opposes, marginLeft: 8 }, "In The Way"),
+				el("span", { color: C.ink2, marginLeft: 16, fontWeight: 600 }, host)),
+			cs.sources ? el("div", { fontSize: Math.round(cs.footer * 0.7), color: C.ink3 }, src) : null));
 
-	const svg = await satori(tree, { width: 1200, height: 630, fonts: FONTS });
-	return new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng();
+	const svg = await satori(tree, { width: W, height: H, fonts: FONTS });
+	return new Resvg(svg, { fitTo: { mode: "width", value: W } }).render().asPng();
 }
 
 // ---------------------------------------------------------------- site logo / favicon

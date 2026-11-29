@@ -434,3 +434,12 @@ textarea[name="data"] { width: 100%; font: calc(12px * var(--ts-all) * var(--ts-
 .infl-list summary { font-size: calc(12.5px * var(--ts-all) * var(--ts-small)); color: var(--ink-2); cursor: pointer; margin: 2px 0 6px; }
 .infl-list table { margin-bottom: 8px; }
 @media (max-width: 760px) { .infl-grid { grid-template-columns: 1fr; } }
+.card-designer { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 20px; align-items: start; }
+.card-designer .actions { grid-column: 1 / -1; }
+.cd-previews { display: grid; gap: 12px; }
+.cd-previews figure { margin: 0; }
+.cd-previews img { display: block; max-width: 100%; height: auto; border-radius: 8px; background: #111214; }
+.cd-previews figcaption { font-size: calc(12px * var(--ts-all) * var(--ts-small)); color: var(--ink-3); margin-top: 4px; }
+@media (max-width: 900px) { .card-designer { grid-template-columns: 1fr; } }
+#cd-img { width: min(600px, 100%); }
+#cd-img-small { width: min(360px, 100%); }

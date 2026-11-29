@@ -255,6 +255,18 @@ const safeUrl = (u) => !u || /^https?:\/\//i.test(u) || /^\/api\/photo\/[^/]+(\?
 const URL_FIELDS = ["post_url", "website", "contact_form", "logo_url", "contact_url", "clip_url", "source_url", "photo_url", "url", "youtube"];
 const badUrl = (row) => URL_FIELDS.find((f) => row[f] != null && !safeUrl(String(row[f])));
 
+// Card sizes from the admin panel: whole numbers inside CARD_RANGE; returns an error message otherwise.
+function cardSizes(body, range) {
+	const out = {};
+	for (const [k, [lo, hi]] of Object.entries(range)) {
+		if (body[k] === undefined || body[k] === "") continue;
+		const n = Math.round(Number(body[k]));
+		if (!(n >= lo && n <= hi)) return `${k} must be between ${lo} and ${hi}`;
+		out[k] = n;
+	}
+	return out;
+}
+
 // Re-apply hand-set money figures over the seeded finance rows (json_patch merges nested objects).
 const applyOverrides = (db, id = null) => [
 	db.prepare(`INSERT INTO finance (politician_id, as_of, data) SELECT o.politician_id, o.updated_at, '{}' FROM finance_override o
@@ -273,7 +285,7 @@ const HIGHLIGHT_MONEY = ["pro_israel", "ai"];
 const LOOK_DEFAULT = { drawer_w: 640, hover_w: 420, profile_text: 1, highlights: { policies: [], money: ["pro_israel", "ai"] } };
 
 async function bootstrap(db) {
-	const [pols, policies, positions, outlets, apps, meta, logo, hover, textScale, look, terms, issues, polls, kv, mv] = await db.batch([
+	const [pols, policies, positions, outlets, apps, meta, logo, hover, textScale, look, card, terms, issues, polls, kv, mv] = await db.batch([
 		db.prepare(`SELECT p.id, p.name, p.last, p.chamber, p.role, p.state, p.district, p.party, p.voting, p.status,
 			p.term_end, p.next_election, p.photo_url, p.twitter, p.lean, p.ideology, p.phone, p.phone_label, p.caucuses,
 			EXISTS (SELECT 1 FROM json_each(COALESCE(p.committees,'[]')) WHERE json_extract(value,'$.health') = 1) AS health_cmte,
@@ -304,13 +316,14 @@ async function bootstrap(db) {
 		db.prepare("SELECT value FROM meta WHERE key = 'hover'"),
 		db.prepare("SELECT value FROM meta WHERE key = 'text_scale'"),
 		db.prepare("SELECT value FROM meta WHERE key = 'look'"),
+		db.prepare("SELECT value FROM meta WHERE key = 'card'"),
 		db.prepare("SELECT * FROM terms"),
 		db.prepare("SELECT * FROM issues ORDER BY rank, name"),
 		db.prepare("SELECT * FROM issue_polls ORDER BY date DESC"),
 		db.prepare("SELECT * FROM key_votes ORDER BY date, sort"),
 		db.prepare("SELECT vote_id, politician_id, vote FROM member_votes"),
 	]);
-	return { meta: JSON.parse(meta.results[0]?.value || "{}"), logo: logo.results[0]?.value || "A", hover: hover.results[0]?.value || "card", text_scale: JSON.parse(textScale.results[0]?.value || "{}"), look: { ...LOOK_DEFAULT, ...JSON.parse(look.results[0]?.value || "{}") }, terms: terms.results, issues: issues.results,
+	return { meta: JSON.parse(meta.results[0]?.value || "{}"), logo: logo.results[0]?.value || "A", hover: hover.results[0]?.value || "card", text_scale: JSON.parse(textScale.results[0]?.value || "{}"), look: { ...LOOK_DEFAULT, ...JSON.parse(look.results[0]?.value || "{}") }, card: JSON.parse(card.results[0]?.value || "{}"), terms: terms.results, issues: issues.results,
 		issue_polls: polls.results, scale: SCALE,
 		key_votes: kv.results.map((v) => ({ ...v, tally: JSON.parse(v.tally || "{}") })),
 		member_votes: mv.results.map((m) => [m.vote_id, m.politician_id, m.vote]), politicians: pols.results, policies: policies.results, positions: positions.results,
@@ -383,6 +396,29 @@ async function admin(req, env, parts) {
 			ON CONFLICT (politician_id) DO UPDATE SET data = excluded.data, source = 'admin', updated_at = excluded.updated_at`).bind(id, JSON.stringify(data), new Date().toISOString().slice(0, 10)),
 			change(db, { politician_id: id, kind: "evidence", field: "agenda", note: "Agenda edited" })]);
 		return json({ ok: true });
+	}
+	if (table === "card" && (method === "PUT" || method === "DELETE")) {
+		if (method === "DELETE") { await db.prepare("DELETE FROM meta WHERE key = 'card'").run(); return json({ ok: true }); }
+		const { CARD_RANGE } = await import("./og/card.js");
+		const cs = cardSizes(body, CARD_RANGE);
+		if (typeof cs === "string") return fail(400, cs);
+		await db.prepare("INSERT INTO meta (key, value) VALUES ('card', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(cs)).run();
+		return json({ ok: true, card: cs });
+	}
+	if (table === "card_preview" && method === "GET" && id) {
+		const { renderCard, CARD_RANGE } = await import("./og/card.js");
+		let raw = {};
+		try { raw = JSON.parse(new URL(req.url).searchParams.get("cs") || "{}"); } catch { return fail(400, "Bad sizes"); }
+		const cs = cardSizes(raw, CARD_RANGE);
+		if (typeof cs === "string") return fail(400, cs);
+		const p = await cardData(env, id);
+		if (!p) return fail(404, "No such person");
+		if (/^\/api\/photo\//.test(p.photo_url || "")) {
+			const up = await db.prepare("SELECT type, data FROM photos WHERE politician_id = ?").bind(p.id).first();
+			if (up && up.type !== "image/webp") p.photo_data = `data:${up.type};base64,${up.data}`;
+		}
+		const png = await renderCard(p, new URL(req.url).host, cs);
+		return new Response(png, { headers: { "content-type": "image/png", "cache-control": "no-store" } });
 	}
 	if (table === "look" && method === "PUT") {
 		// Partial update of the site look: sizes and highlights. Each key is checked; unknown keys are dropped.
@@ -627,7 +663,10 @@ async function cardData(env, id) {
 				'against', json_extract(f.data,'$.israel.career.against'), 'first_cycle', json_extract(f.data,'$.israel.career.first_cycle'),
 				'aipac', json_extract(f.data,'$.israel.career.aipac')) END AS israel_career
 		FROM politicians p LEFT JOIN finance f ON f.politician_id = p.id WHERE p.id = ?`).bind(id).first();
-	if (p) p.highlights = await highlightList(env, p);
+	if (p) {
+		p.highlights = await highlightList(env, p);
+		p.card = JSON.parse((await env.DB.prepare("SELECT value FROM meta WHERE key = 'card'").first())?.value || "{}");
+	}
 	return p;
 }
 
@@ -663,8 +702,10 @@ async function highlightList(env, p) {
 	return out;
 }
 // Changes whenever anything drawn on the card changes, so previews refetch instead of showing a stale card.
+// Bump when the card layout in src/og/card.js changes, so cached cards and link previews are redrawn.
+const CARD_LAYOUT = 2;
 const cardVersion = async (p) => {
-	const key = [p.name, p.role, p.party, p.stance, p.health, p.emp, p.raised, p.phone, p.photo_url, p.chamber, p.district, p.sdistrict, p.aipac, p.israel_career, p.trackaipac, JSON.stringify(p.highlights || [])].join("|");
+	const key = [p.name, p.role, p.party, p.stance, p.health, p.emp, p.raised, p.phone, p.photo_url, p.chamber, p.district, p.sdistrict, p.aipac, p.israel_career, p.trackaipac, JSON.stringify(p.highlights || []), JSON.stringify(p.card || {}), CARD_LAYOUT].join("|");
 	const d = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(key)));
 	return [...d.slice(0, 5)].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
@@ -682,7 +723,7 @@ async function cardImage(req, env, ctx, id) {
 		if (up && up.type !== "image/webp") p.photo_data = `data:${up.type};base64,${up.data}`;
 	}
 	const { renderCard } = await import("./og/card.js");
-	const png = await renderCard(p, new URL(req.url).host);
+	const png = await renderCard(p, new URL(req.url).host, p.card);
 	const res = new Response(png, { headers: { "content-type": "image/png", "cache-control": new URL(req.url).searchParams.has("v") ? "public, max-age=86400" : "public, max-age=600" } });
 	ctx.waitUntil(cache.put(key, res.clone()));
 	return res;

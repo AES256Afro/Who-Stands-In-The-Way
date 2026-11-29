@@ -143,6 +143,40 @@ function personFields(p = {}) {
 		</div>${area("Notes", "notes", p.notes)}`;
 }
 
+// ------------------------------------------------------------------ share card designer
+// Must match CARD_DEFAULT and CARD_RANGE in src/og/card.js.
+const CARD_FIELDS = [["name", "Name", 76, 40, 110], ["role", "Party and seat", 32, 18, 48], ["banner", "Medicare for All banner", 44, 24, 64],
+	["chip_label", "Highlight labels", 18, 12, 30], ["chip_value", "Highlight amounts", 32, 18, 48], ["facts", "Money lines", 30, 18, 48],
+	["phone", "Phone number", 34, 18, 52], ["photo", "Photo width", 300, 160, 400], ["footer", "Site name at the bottom", 26, 16, 40]];
+const cardVals = () => {
+	const o = {};
+	for (const [k] of CARD_FIELDS) o[k] = Number($("#cd-" + k)?.value);
+	o.sources = $("#cd-sources")?.checked ? 1 : 0;
+	return o;
+};
+function cardDesigner(d) {
+	const cur = d.card || {};
+	const pick = S.cardPick || "Chuck Schumer (D-NY) · S000148";
+	return `<div class="card-designer"><div class="ts-controls">
+		<label>Preview with <input type="text" id="cd-who" list="pols" value="${h(pick)}" autocomplete="off"></label>
+		${CARD_FIELDS.map(([k, l, def, lo, hi]) => `<label>${h(l)} <input type="range" id="cd-${k}" min="${lo}" max="${hi}" step="1" value="${h(cur[k] ?? def)}"> <b id="cd-${k}-v">${cur[k] ?? def}</b></label>`).join("")}
+		<label>Sources line at the bottom <input type="checkbox" id="cd-sources"${(cur.sources ?? 1) ? " checked" : ""}> <b></b></label>
+	</div>
+	<div class="cd-previews"><figure><img id="cd-img" alt="Share card preview" width="600" height="315"><figcaption>Full size, halved</figcaption></figure>
+		<figure><img id="cd-img-small" alt="" width="400" height="210"><figcaption>About how Discord and X show it</figcaption></figure></div>
+	<div class="actions"><button type="button" class="btn primary" data-card-save>Save share card</button><button type="button" class="btn" data-card-reset>Back to the default card</button></div></div>`;
+}
+let cardTimer = 0;
+function cardPreview() {
+	clearTimeout(cardTimer);
+	cardTimer = setTimeout(() => {
+		const who = ($("#cd-who")?.value || "").split(" · ").pop();
+		if (!S.data.politicians.some((p) => p.id === who) || !$("#cd-img")) return;
+		const src = `/api/admin/card_preview/${encodeURIComponent(who)}?cs=${encodeURIComponent(JSON.stringify(cardVals()))}`;
+		$("#cd-img").src = src; $("#cd-img-small").src = src;
+	}, 250);
+}
+
 // ------------------------------------------------------------------ admin page
 export function renderAdmin() {
 	const app = $("#app");
@@ -202,7 +236,9 @@ export function renderAdmin() {
 				<label><input type="checkbox" name="hl-money" value="ai"${(d.look?.highlights?.money || []).includes("ai") ? " checked" : ""}> AI and data center money</label>
 			</div>
 			<p class="note">Share cards have room for four highlights.</p>
-			<div class="actions"><button type="button" class="btn primary" data-hl-save>Save highlights</button></div>`;
+			<div class="actions"><button type="button" class="btn primary" data-hl-save>Save highlights</button></div>
+			<h3>Share card</h3><p class="note">The image shown when someone shares a profile link (X, Facebook, Discord, iMessage) and in the picture hover card. Those places show it at a third of its size or less, so bigger is clearer. Sizes are in pixels on the full 1200 × 630 image.</p>
+			${cardDesigner(d)}`;
 	} else if (tab === "photomoney") {
 		body = `<div class="filters" style="position:static"><input type="search" id="pmpick" list="pols" placeholder="Start typing a name…" autocomplete="off" value="${h(S.pmPick || "")}"></div>
 			<div id="pmbox"><p class="note">Pick a person to change their photo, campaign money or super PAC money.</p></div>`;
@@ -215,7 +251,7 @@ export function renderAdmin() {
 		body = `<p class="note">For anyone missing, such as the winners of the undecided Louisiana seats or a future special election. Set status to "Former" to hide someone without deleting their history.</p>
 			<form class="form" data-form="politician-new">${personFields({ status: "incoming", term_end: "2029-01-03", next_election: "2028-11-07" })}<div class="actions"><button class="btn primary">Add person</button></div></form>`;
 	}
-	queueMicrotask(() => { if (tab === "photomoney" && S.pmId) loadPhotoMoney(S.pmId); });
+	queueMicrotask(() => { if (tab === "photomoney" && S.pmId) loadPhotoMoney(S.pmId); if (tab === "logo") cardPreview(); });
 	app.innerHTML = `${chrome()}<main class="wrap">
 		<div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" data-tab="${k}">${l}</button>`).join("")}</div>
 		${body}
@@ -303,6 +339,12 @@ export function bindAdmin() {
 		const tab = e.target.closest("[data-tab]");
 		if (tab && tab.dataset.tab === "issues") { location.hash = "#/issues"; return; }
 		if (tab) { S.adminTab = tab.dataset.tab; renderAdmin(); return; }
+		if (e.target.closest("[data-card-save]")) return save(() => api("admin/card", { method: "PUT", body: cardVals() }), "Share card saved");
+		if (e.target.closest("[data-card-reset]")) {
+			for (const [k, , def] of CARD_FIELDS) { $("#cd-" + k).value = def; $("#cd-" + k + "-v").textContent = def; }
+			$("#cd-sources").checked = true; cardPreview();
+			return save(() => api("admin/card", { method: "DELETE" }), "Back to the default card");
+		}
 		if (e.target.closest("[data-look-save]")) {
 			const body = { drawer_w: Number($("#lk-drawer").value), profile_text: Number($("#lk-ptext").value), hover_w: Number($("#lk-hover").value) };
 			return save(() => api("admin/look", { method: "PUT", body }), "Sizes saved");
@@ -356,6 +398,7 @@ export function bindAdmin() {
 	});
 	document.addEventListener("change", (e) => {
 		const t = e.target;
+		if (t.id === "cd-sources") { cardPreview(); return; }
 		if (t.id === "pmpick") {
 			const pid = t.value.split(" · ").pop();
 			if (S.data.politicians.some((p) => p.id === pid)) { S.pmPick = t.value; S.pmId = pid; loadPhotoMoney(pid); }
@@ -373,6 +416,13 @@ export function bindAdmin() {
 		if (t.id === "policy" && location.hash.startsWith("#/admin")) renderAdmin();
 	});
 	document.addEventListener("input", (e) => {
+		if (e.target.id?.startsWith("cd-")) {
+			const k = e.target.id.slice(3), out = $("#cd-" + k + "-v");
+			if (out && e.target.type === "range") out.textContent = e.target.value;
+			if (k === "who") S.cardPick = e.target.value;
+			cardPreview();
+			return;
+		}
 		if (["lk-drawer", "lk-ptext", "lk-hover"].includes(e.target.id)) {
 			const l = { drawer_w: Number($("#lk-drawer").value), profile_text: Number($("#lk-ptext").value), hover_w: Number($("#lk-hover").value) };
 			$("#lk-drawer-v").textContent = l.drawer_w + "px"; $("#lk-ptext-v").textContent = Math.round(l.profile_text * 100) + "%"; $("#lk-hover-v").textContent = l.hover_w + "px";
