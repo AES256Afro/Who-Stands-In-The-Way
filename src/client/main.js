@@ -7,6 +7,7 @@ import { renderChanges, profileHistory, recentStrip, bindChanges } from "./chang
 import { renderStates, renderState, bindStates, stateName } from "./states.js";
 import { agendaHtml, bindAgenda, renderFocus, bindFocus } from "./focus.js";
 import { renderInfluence, bindInfluence } from "./influence.js";
+import { renderMethod } from "./method.js";
 import { mapHtml, stateHtml, renderIssues, renderElections, issueMatrix, leanBox, LEAN, bindViews, zipBox, renderZip, bindZip, votesBox, renderVotes, voteScore, drawDistricts } from "./views.js";
 
 export const STANCE = {
@@ -317,6 +318,7 @@ function renderMain() {
 			<div class="card"><h2>House</h2><p class="sub">${house.length} of 435 voting seats ${next ? "decided" : "filled"} · hover or tap a dot</p>${hemicycle(house, 11, "House")}</div>
 		</section>
 		<div class="exec">${exec.map((p) => `<button class="row" style="--stance:var(--s-${stanceOf(p.id)})" data-id="${h(p.id)}">${avatar(p)}<span><span class="name">${h(p.name)}</span><br><span class="meta">${h(p.role)} · ${h(p.notes || "")}</span></span><span class="right">${pill(stanceOf(p.id))}</span></button>`).join("")}</div>
+		${delegationsHtml()}
 		<div id="recent"></div>
 		${d.appearances.length ? `<div class="section-title"><h2>On the record</h2><span>Latest documented appearances</span></div>
 			<div class="feed">${d.appearances.slice(0, 6).map((a) => appHtml(a)).join("")}</div>` : ""}
@@ -346,7 +348,7 @@ export const chrome = () => `${S.admin ? `<div class="adminbar"><div class="wrap
 	<div class="wrap"><header class="top"><a class="brand" href="#/"><img class="brand-mark" src="/favicon.svg?v=${h(S.data?.logo || "A")}" width="28" height="28" alt=""><span class="brand-text">Who Stands <span>In The Way</span></span></a>
 	<div class="gsearch"><input type="search" id="gsq" placeholder="Search a politician" autocomplete="off" aria-label="Search politicians" aria-controls="gsr" aria-expanded="false">
 		<div id="gsr" class="gsr" role="listbox" hidden></div></div>
-	<nav><a class="btn ghost" href="#/">Dashboard</a><a class="btn ghost" href="#/zip">Find your rep</a><a class="btn ghost" href="#/votes">Key votes</a><a class="btn ghost" href="#/money">Money</a><a class="btn ghost" href="#/influence">Money &amp; votes</a><a class="btn ghost" href="#/states">States</a><a class="btn ghost" href="#/focus/TX">Texas</a><a class="btn ghost" href="#/issues">Issues</a><a class="btn ghost" href="#/changes">Changes</a><a class="btn ghost" href="#/elections">2026 results</a><a class="btn" href="#/admin">${S.admin ? "Admin panel" : "Admin"}</a></nav></header></div>`;
+	<nav><a class="btn ghost" href="#/">Dashboard</a><a class="btn ghost" href="#/zip">Find your rep</a><a class="btn ghost" href="#/votes">Key votes</a><a class="btn ghost" href="#/money">Money</a><a class="btn ghost" href="#/influence">Money &amp; votes</a><a class="btn ghost" href="#/states">States</a><a class="btn ghost" href="#/focus/TX">Texas</a><a class="btn ghost" href="#/issues">Issues</a><a class="btn ghost" href="#/changes">Changes</a><a class="btn ghost" href="#/method">How we count</a><a class="btn ghost" href="#/elections">2026 results</a><a class="btn" href="#/admin">${S.admin ? "Admin panel" : "Admin"}</a></nav></header></div>`;
 export const footer = () => `<footer><div class="wrap">Baseline: the Congress sworn in January 3, 2027, from <a href="${url(S.data.meta?.roster_source || "https://en.wikipedia.org/wiki/120th_United_States_Congress")}" target="_blank" rel="noopener">Wikipedia's 120th Congress roster</a> (checked against Wikidata); returning members' accounts from the <a href="https://github.com/unitedstates/congress-legislators" target="_blank" rel="noopener">congress-legislators</a> project; returning members' support = sponsors and cosponsors of the 119th Congress bill on <a href="https://www.congress.gov/bill/119th-congress/house-bill/3069" target="_blank" rel="noopener">congress.gov</a>; money from <a href="https://www.fec.gov/data/browse-data/?tab=bulk-data" target="_blank" rel="noopener">FEC bulk filings</a> (2025–26 cycle); lean starts from each member's voting record (<a href="https://voteview.com" target="_blank" rel="noopener">Voteview</a> DW-NOMINATE, 119th Congress) and can be overridden by hand; newcomers' stances researched from campaign statements in November 2026 and linked to their source. "Not on record" means not a cosponsor and nothing documented yet. Everything after the baseline is maintained by hand.</div></footer>`;
 
 // ------------------------------------------------------------------ state campaign money (state agencies' open data)
@@ -378,6 +380,24 @@ function stateMoney(p, f) {
 }
 
 // ------------------------------------------------------------------ profile drawer
+// ------------------------------------------------------------------ state delegations (dashboard)
+// One row per state: a dot per member of Congress (House and Senate) colored by stance on the selected policy,
+// biggest delegations first. Clicking a state filters the member list below to it.
+function delegationsHtml() {
+	const by = new Map();
+	for (const p of S.data.politicians) if (p.chamber === "senate" || p.chamber === "house") (by.get(p.state) || by.set(p.state, []).get(p.state)).push(p);
+	const rows = [...by.entries()].map(([st, ms]) => {
+		ms.sort((a, b) => STANCE_ORDER.indexOf(stanceOf(a.id)) - STANCE_ORDER.indexOf(stanceOf(b.id)) || (a.chamber === "senate" ? -1 : 1) - (b.chamber === "senate" ? -1 : 1));
+		return { st, ms, yes: ms.filter((p) => stanceOf(p.id) === "supports").length };
+	}).sort((a, b) => b.ms.length - a.ms.length || a.st.localeCompare(b.st));
+	const row = (r) => `<button type="button" class="dl-row" data-deleg-state="${h(r.st)}" title="Show ${h(stateName(r.st) || r.st)}'s members below">
+		<span class="dl-name"><b>${h(stateName(r.st) || r.st)}</b><small>${r.yes} of ${r.ms.length} ${h(policy().id === "m4a" ? "support" : "support it")}</small></span>
+		<span class="dl-dots">${r.ms.map((p) => `<i style="background:var(--s-${stanceOf(p.id)})" data-id="${h(p.id)}"></i>`).join("")}</span></button>`;
+	return `<section class="card delegs"><h2>State delegations</h2><p class="sub">Each dot is one member of the state's delegation, House and Senate together, colored by their stance on ${h(policy().name)}. Biggest delegations first; pick a state to list its members.</p>
+		<div class="dl-list">${rows.slice(0, 12).map(row).join("")}</div>
+		<details><summary>Show all states</summary><div class="dl-list">${rows.slice(12).map(row).join("")}</div></details></section>`;
+}
+
 // ------------------------------------------------------------------ profile header pieces
 const STATE_FULL = (st) => stateName(st) || st;
 const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
@@ -419,6 +439,27 @@ function atAGlance(p, pos, f) {
 	if (he > 0) rows.push(["Health-industry employees, 2025-26", `<b>${money(he)}</b>`]);
 	return `<section class="glance"><div class="eyebrow">At a glance</div>${rows.map(([k, v]) => `<div class="glance-row"><span>${h(k)}</span><span>${v}</span></div>`).join("")}</section>`;
 }
+// A short call script fitted to where the member stands, with copy and call buttons.
+function callScript(p, st) {
+	const title = p.chamber === "senate" ? "Senator" : "Representative";
+	const who = `${title} ${p.last || p.name}`;
+	const intro = `Hi, my name is [your name], and I'm a constituent from [your ZIP code].`;
+	if (st === "supports") return `${intro} I'm calling to thank ${who} for supporting Medicare for All. Please keep pushing for a vote on the Medicare for All Act, and keep refusing donations from the insurance and drug industries. Thank you.`;
+	const ask = p.status === "incoming" ? `to cosponsor the Medicare for All Act when it is reintroduced in January` : `to cosponsor the Medicare for All Act`;
+	const why = st === "public_option" ? ` A public option leaves the same insurance companies in charge; I want one plan that covers everyone.`
+		: st === "opposes" ? ` Medicare for All would cover everyone and save most families money, and I want ${who} to support it.` : "";
+	return `${intro} I'm calling to ask ${who} ${ask}.${why} Will ${who} commit to it? Thank you.`;
+}
+function takeAction(p, st) {
+	if (p.chamber !== "house" && p.chamber !== "senate") return "";
+	const text = callScript(p, st);
+	return `<section class="action"><div class="eyebrow">Take action</div>
+		<p class="note">${st === "supports" ? "Thank them, and keep them on the record." : "Ask them to sign on. Congressional offices keep a tally of constituent calls."}</p>
+		<blockquote class="script" id="callscript">${h(text)}</blockquote>
+		<div class="contact-row">${callBtn(p, "btn primary call")}<button type="button" class="btn small" data-copy-script>Copy script</button>
+		${p.contact_form ? `<a class="btn small" href="${url(p.contact_form)}" target="_blank" rel="noopener">Write to them ↗</a>` : ""}</div></section>`;
+}
+
 // Everyone in the member's state delegation, House and Senate, colored by Medicare for All stance.
 function delegationGrid(p) {
 	const all = S.data.politicians.filter((x) => x.state === p.state && (x.chamber === "senate" || x.chamber === "house"))
@@ -497,6 +538,7 @@ async function openProfile(id) {
 		<div class="dbody">
 			${contactRow(p)}
 			${state ? "" : atAGlance(p, pos, f)}
+			${state ? "" : takeAction(p, pos.m4a?.stance || "unknown")}
 			${shareButtons(p.id)}
 			<h3>Where they stand</h3>
 			${S.data.policies.map((pl) => {
@@ -644,6 +686,7 @@ function route() {
 		else if (page.startsWith("#/focus")) renderFocus(page.split("/")[2] || "TX");
 		else if (page.startsWith("#/state/")) renderState(page.split("/")[2] || "");
 		else if (page.startsWith("#/influence")) renderInfluence();
+		else if (page.startsWith("#/method")) renderMethod();
 		else if (page.startsWith("#/money")) renderMoney(page.split("/").slice(2));
 		else if (page.startsWith("#/zip")) renderZip(decodeURIComponent(page.split("/")[2] || ""));
 		else renderMain();
@@ -665,6 +708,20 @@ function bind() {
 		const cg = t.closest("[data-congress]");
 		if (cg) { S.congress = Number(cg.dataset.congress); S.mapState = ""; S.f.cohort = ""; applyCongress(); renderMain(); return; }
 		if (t.closest("[data-logout]")) { e.preventDefault(); await api("logout", { method: "POST" }); toast("Signed out"); markDirty(); await refresh(); return; }
+		if (t.closest("[data-copy-script]")) {
+			const txt = $("#drawer #callscript")?.textContent || "";
+			try { await navigator.clipboard.writeText(txt); toast("Script copied"); } catch { toast("Select the script and copy it", true); }
+			return;
+		}
+		const ds = t.closest("[data-deleg-state]");
+		if (ds && !t.closest("i[data-id]")) {
+			S.f.state = ds.dataset.delegState;
+			const sel = $('select[data-f="state"]');
+			if (sel) sel.value = S.f.state;
+			$("#list").innerHTML = listHtml();
+			$("#list").scrollIntoView({ behavior: "smooth", block: "start" });
+			return;
+		}
 		const jump = t.closest("[data-jump]");
 		if (jump) { $("#drawer #" + jump.dataset.jump)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
 		if (t.closest("[data-close]")) { location.hash = route.back || "#/"; return; }
@@ -695,7 +752,7 @@ function bind() {
 		if (t.id === "congress") { S.congress = Number(t.value); S.mapState = ""; S.f.cohort = ""; applyCongress(); renderMain(); }
 	});
 	document.addEventListener("mouseover", (e) => {
-		const c = e.target.closest?.(".hemi circle, .seatdot[data-id], path.dist[data-id]");
+		const c = e.target.closest?.(".hemi circle, .seatdot[data-id], path.dist[data-id], .dl-dots i[data-id]");
 		if (!c) { tip.hidden = true; delete tip.dataset.id; return; }
 		const p = S.data.politicians.find((x) => x.id === c.dataset.id);
 		if (!p) { tip.hidden = true; delete tip.dataset.id; return; }
