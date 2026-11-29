@@ -444,3 +444,7 @@ textarea[name="data"] { width: 100%; font: calc(12px * var(--ts-all) * var(--ts-
 #cd-img { width: min(600px, 100%); }
 #cd-img-small { width: min(360px, 100%); }
 #cd-img-sq { width: min(360px, 100%); }
+/* DSA: its own badge in the organization's red, so it stands apart from congressional caucuses. */
+.tag.caucus.dsa { background: #d1202a; border-color: #d1202a; color: #fff; font-weight: 600; }
+.tip .tag.caucus.dsa { color: #fff; background: #d1202a; }
+.hl-dsa { background: #d1202a; }

@@ -3,8 +3,8 @@ import { S, h, url, money, short, seat, stanceOf, STANCE } from "./main.js";
 
 export const CAUCUS = {
 	m4a: ["Medicare for All Caucus", "M4A Caucus", "good"],
+	dsa: ["Democratic Socialists of America", "DSA", "dsa"],
 	cpc: ["Congressional Progressive Caucus", "Progressive Caucus", ""],
-	dsa: ["Democratic Socialists of America", "DSA", ""],
 	cbc: ["Congressional Black Caucus", "Black Caucus", ""],
 	chc: ["Congressional Hispanic Caucus", "Hispanic Caucus", ""],
 	capac: ["Congressional Asian Pacific American Caucus", "Asian Pacific American Caucus", ""],
@@ -32,7 +32,7 @@ export function caucusBadges(p, { links = false, max = 99 } = {}) {
 	const tag = (c) => {
 		const [full, sh, cls] = CAUCUS[c.k];
 		const label = c.k === "dsa" ? (c.basis === "member" ? "DSA member" : "DSA-endorsed") : sh;
-		const title = `${full}${c.role ? " · " + c.role : ""}${c.k === "dsa" ? (c.basis === "member" ? " (member)" : " (endorsed)") : ""}`;
+		const title = `${full}${c.role ? " · " + c.role : ""}${c.k === "dsa" ? (c.basis === "member" ? ": member" : ": endorsed by DSA for this seat") : ""}`;
 		const inner = `${h(label)}${c.role && (links || /chair/i.test(c.role)) ? ` <small>${h(c.role)}</small>` : ""}`;
 		return links && c.src ? `<a class="tag caucus ${cls}" href="${url(c.src)}" target="_blank" rel="noopener" title="${h(title)} · source">${inner}</a>`
 			: `<span class="tag caucus ${cls}" title="${h(title)}">${inner}</span>`;
@@ -98,6 +98,10 @@ export function highlightsOf(p, fmt = money) {
 		const pl = S.data.policies.find((x) => x.id === id);
 		if (pl) { const st = stanceFor(p.id, id); out.push({ key: id, label: pl.name, value: STANCE[st], tone: st }); }
 	}
+	if (hl.money?.includes("dsa")) {
+		const d = caucusesOf(p).find((c) => c.k === "dsa");
+		if (d) out.push({ key: "dsa", label: "Democratic Socialists of America", value: d.basis === "member" ? "Member" : "Endorsed", tone: "dsa" });
+	}
 	if (p.chamber !== "house" && p.chamber !== "senate") return out;
 	if (hl.money?.includes("pro_israel")) {
 		const t = trackOf(p), c = careerOf(p);
@@ -112,7 +116,8 @@ export function highlightsOf(p, fmt = money) {
 	}
 	return out;
 }
-export const highlightChips = (p, fmt = money) => highlightsOf(p, fmt).map((x) =>
+// Profiles and hover cards already show the red DSA badge, so the DSA chip is for share cards only.
+export const highlightChips = (p, fmt = money) => highlightsOf(p, fmt).filter((x) => x.key !== "dsa").map((x) =>
 	`<span class="hl hl-${h(x.tone)}"${x.key === "pro_israel" ? ' data-jump="aipac" role="button" tabindex="0" title="Jump to the AIPAC breakdown"' : ""}><small>${h(x.label)}</small><b>${h(x.value)}</b></span>`).join("");
 
 const LEVEL = { low: "Low", moderate: "Moderate", high: "High", very_high: "Very high" };

@@ -98,7 +98,7 @@ export async function renderCard(p, host, cs = {}, square = false) {
 		facts.push(ta.status === "funded" && ta.total > 0 ? `Israel lobby: ${money(ta.total)} (Track AIPAC)`
 			: ta.status === "rejects" ? "Rejects AIPAC money" : "No pro-Israel PAC money");
 	}
-	const TONE = { paid: C.opposes, clean: C.supports };
+	const TONE = { paid: C.opposes, clean: C.supports, dsa: "#d1202a" };
 	const W = square ? 1080 : 1200, H = square ? 1080 : 630, PAD = square ? 56 : 44, strip = 16, footH = Math.round(cs.footer * 2.4);
 	const colW = square ? W - PAD * 2 : W - PAD * 2 - cs.photo - 36;
 	// Long names step down so they stay on one or two lines at the chosen size.

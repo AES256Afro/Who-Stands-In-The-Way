@@ -281,7 +281,7 @@ const MONEY_FIELDS = ["totals.receipts", "totals.pacs", "health_total", "employe
 
 // Site look set in admin (meta 'look'). Highlights are what profiles, hover cards and share cards call out
 // besides Medicare for All: policies (by id, shown as stance banners) and money flags.
-const HIGHLIGHT_MONEY = ["pro_israel", "ai"];
+const HIGHLIGHT_MONEY = ["pro_israel", "ai", "dsa"];
 const LOOK_DEFAULT = { drawer_w: 640, hover_w: 420, profile_text: 1, highlights: { policies: [], money: ["pro_israel", "ai"] } };
 
 async function bootstrap(db) {
@@ -652,7 +652,7 @@ const STANCE_LINE = {
 	unknown: "has no public position on Medicare for All yet",
 };
 async function cardData(env, id) {
-	const p = await env.DB.prepare(`SELECT p.id, p.name, p.first, p.last, p.role, p.state, p.district, p.sdistrict, p.chamber, p.party, p.phone, p.photo_url,
+	const p = await env.DB.prepare(`SELECT p.id, p.name, p.first, p.last, p.role, p.state, p.district, p.sdistrict, p.chamber, p.party, p.phone, p.photo_url, p.caucuses,
 		(SELECT stance FROM positions WHERE politician_id = p.id AND policy_id = 'm4a') AS stance,
 		COALESCE(json_extract(f.data,'$.health_total'),0) + COALESCE((SELECT SUM(json_extract(value,'$.health_total'))
 			FROM json_each(json_extract(f.data,'$.leadership'))),0) AS health, json_extract(f.data,'$.employees.total') AS emp,
@@ -683,6 +683,10 @@ async function highlightList(env, p) {
 			const r = rows.find((x) => x.id === id);
 			if (r) out.push({ label: r.name, value: STANCE_WORD[r.stance || "unknown"], tone: r.stance || "unknown" });
 		}
+	}
+	if (hl.money?.includes("dsa")) {
+		const d = (() => { try { return JSON.parse(p.caucuses || "[]"); } catch { return []; } })().find((c) => c.k === "dsa");
+		if (d) out.push({ label: "Democratic Socialists of America", value: d.basis === "member" ? "Member" : "Endorsed", tone: "dsa" });
 	}
 	const federal = p.chamber === "house" || p.chamber === "senate";
 	const money = (n) => "$" + Math.round(n || 0).toLocaleString("en-US");

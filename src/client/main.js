@@ -2,7 +2,7 @@ import { renderAdmin, adminProfileTools, bindAdmin } from "./admin.js";
 import { shareButtons, bindShare } from "./share.js";
 import { renderMoney, alignmentBox, moneyWeb, votingRecord, bindMoney } from "./money.js";
 import { xSection, bindX } from "./xposts.js";
-import { caucusBadges, aipacBadge, aipacLine, hoverCard, israelSection, matrixBox, highlightChips, highlightsOf } from "./badges.js";
+import { caucusBadges, caucusesOf, CAUCUS, aipacBadge, aipacLine, hoverCard, israelSection, matrixBox, highlightChips, highlightsOf } from "./badges.js";
 import { renderChanges, profileHistory, recentStrip, bindChanges } from "./changes.js";
 import { renderStates, renderState, bindStates, stateName } from "./states.js";
 import { agendaHtml, bindAgenda, renderFocus, bindFocus } from "./focus.js";
@@ -40,7 +40,7 @@ export const callBtn = (p, cls = "btn small") => (p.phone ? `<a class="${cls} ca
 
 export const S = {
 	data: null, admin: false, configured: true, policy: null, pos: new Map(),
-	f: { q: "", chamber: "", party: "", stance: "", state: "", sort: "name", health: false, cohort: "", lean: "" },
+	f: { q: "", chamber: "", party: "", stance: "", state: "", sort: "name", health: false, cohort: "", lean: "", caucus: "" },
 	congress: null, byId: new Map(), mapMode: "party", mapState: "",
 	adminTab: "appearance",
 };
@@ -213,6 +213,7 @@ function filtered() {
 		(!f.stance || stanceOf(p.id) === f.stance) && (!f.state || p.state === f.state) &&
 		(!f.health || p.health_total > 0) && (!f.hcmte || p.health_cmte) &&
 		(!f.lean || (p.lean || "unknown") === f.lean) &&
+		(!f.caucus || caucusesOf(p).some((c) => c.k === f.caucus)) &&
 		(!f.cohort || (f.cohort === "new" ? p.status === "incoming" : f.cohort === "returning" ? p.status === "current"
 			: f.cohort === "departing" ? p.status === "departing" : year(p.next_election) === f.cohort)));
 	const by = {
@@ -326,6 +327,7 @@ function renderMain() {
 			<select data-f="stance" aria-label="Stance">${opt("", "Any stance", S.f.stance)}${STANCE_ORDER.map((s) => opt(s, STANCE[s], S.f.stance)).join("")}</select>
 			<select data-f="party" aria-label="Party">${opt("", "Any party", S.f.party)}${Object.entries(PARTY).map(([k, v]) => opt(k, v, S.f.party)).join("")}</select>
 			<select data-f="state" aria-label="State">${opt("", "All states", S.f.state)}${states.map((s) => opt(s, s, S.f.state)).join("")}</select>
+			<select data-f="caucus" aria-label="Caucus">${opt("", "Any caucus", S.f.caucus)}${Object.entries(CAUCUS).map(([k, v]) => opt(k, k === "dsa" ? "DSA (Democratic Socialists of America)" : v[0], S.f.caucus)).join("")}</select>
 			<select data-f="lean" aria-label="Lean">${opt("", "Any lean", S.f.lean)}${Object.entries(LEAN).map(([k, v]) => opt(k, v, S.f.lean)).join("")}</select>
 			<select data-f="cohort" aria-label="Cohort">${opt("", next ? "New and returning" : "Everyone", S.f.cohort)}${next ? opt("new", "New in 2027", S.f.cohort) + opt("returning", "Returning", S.f.cohort) : opt("departing", "Leaving in January", S.f.cohort)}${elections.map((y) => opt(y, `Up for re-election in ${y}`, S.f.cohort)).join("")}</select>
 			<select data-f="sort" aria-label="Sort">${opt("name", "Sort: name", S.f.sort)}${opt("election", "Sort: next election", S.f.sort)}${opt("state", "Sort: state", S.f.sort)}${opt("health", "Sort: health-industry PAC $", S.f.sort)}${opt("healthemp", "Sort: health-industry employee $", S.f.sort)}${opt("votes", "Sort: worst health voting record", S.f.sort)}${opt("pacs", "Sort: all PAC $", S.f.sort)}${opt("outside", "Sort: outside spending", S.f.sort)}</select>

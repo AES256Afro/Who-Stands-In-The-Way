@@ -234,6 +234,7 @@ export function renderAdmin() {
 			<div class="hl-pick">
 				${d.policies.filter((pl) => pl.id !== "m4a").map((pl) => `<label><input type="checkbox" name="hl-pol" value="${h(pl.id)}"${(d.look?.highlights?.policies || []).includes(pl.id) ? " checked" : ""}> ${h(pl.name)}</label>`).join("")}
 				<label><input type="checkbox" name="hl-money" value="pro_israel"${(d.look?.highlights?.money || []).includes("pro_israel") ? " checked" : ""}> Israel lobby money (Track AIPAC)</label>
+				<label><input type="checkbox" name="hl-money" value="dsa"${(d.look?.highlights?.money || []).includes("dsa") ? " checked" : ""}> DSA members and endorsees</label>
 				<label><input type="checkbox" name="hl-money" value="ai"${(d.look?.highlights?.money || []).includes("ai") ? " checked" : ""}> AI and data center money</label>
 			</div>
 			<p class="note">Share cards have room for four highlights.</p>
