@@ -76,9 +76,12 @@ export const CARD_RANGE = { name: [40, 110], role: [18, 48], banner: [24, 64], c
 	phone: [18, 52], photo: [160, 400], footer: [16, 40], sources: [0, 1] };
 
 // p: politician row plus stance and finance fields (see cardData in src/index.ts); cs: card sizes.
-export async function renderCard(p, host, cs = {}) {
+// square: the 1080x1080 version for Instagram, same pieces stacked vertically.
+export async function renderCard(p, host, cs = {}, square = false) {
 	await ready();
 	cs = { ...CARD_DEFAULT, ...cs };
+	// The square card is nearly twice as tall; the same settings scaled up fill it.
+	if (square) cs = Object.fromEntries(Object.entries(cs).map(([k, v]) => [k, k === "sources" ? v : Math.round(v * (k === "footer" ? 1.05 : 1.15))]));
 	const st = HEADLINE[p.stance] ? p.stance : "unknown";
 	const photo = p.photo_data || (await photoData(p.photo_url));
 	const initials = ((p.first || p.name || "?")[0] + ((p.last || "")[0] || "")).toUpperCase();
@@ -96,41 +99,48 @@ export async function renderCard(p, host, cs = {}) {
 			: ta.status === "rejects" ? "Rejects AIPAC money" : "No pro-Israel PAC money");
 	}
 	const TONE = { paid: C.opposes, clean: C.supports };
-	const W = 1200, H = 630, PAD = 44, strip = 16, footH = Math.round(cs.footer * 2.4);
-	const colW = W - PAD * 2 - cs.photo - 36;
+	const W = square ? 1080 : 1200, H = square ? 1080 : 630, PAD = square ? 56 : 44, strip = 16, footH = Math.round(cs.footer * 2.4);
+	const colW = square ? W - PAD * 2 : W - PAD * 2 - cs.photo - 36;
 	// Long names step down so they stay on one or two lines at the chosen size.
 	const nameSize = Math.round(cs.name * (p.name.length > 24 ? 0.72 : p.name.length > 17 ? 0.86 : 1));
 	const head = HEADLINE[st];
 	const bannerSize = Math.round(cs.banner * (head.length > 34 ? 0.8 : 1));
-	const chipRow = chips.length ? el("div", { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
+	const chipRow = chips.length ? el("div", { flexDirection: "row", flexWrap: "wrap", flexShrink: 0, marginTop: 12 },
 		chips.map((c) => el("div", { flexDirection: "column", background: TONE[c.tone] || C[c.tone] || C.unknown, borderRadius: 12,
 			padding: `${Math.round(cs.chip_value * 0.2)}px ${Math.round(cs.chip_value * 0.45)}px`, marginRight: 10, marginBottom: 10 },
 			el("div", { fontSize: cs.chip_label, fontWeight: 700, color: "#ffffff", opacity: 0.9 }, c.label.toUpperCase()),
 			el("div", { fontSize: cs.chip_value, fontWeight: 800, color: "#ffffff", lineHeight: 1.1 }, c.value)))) : null;
 	const src = p.state_money ? "Sources on the profile · state campaign finance records" : "Sources on the profile · FEC, Track AIPAC";
 
+	const ph = Math.round(cs.photo * 1.2);
+	const photoBox = el("div", { width: cs.photo, height: ph, borderRadius: 20, overflow: "hidden", background: C.panel, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+		photo
+			? { type: "img", props: { src: photo, width: cs.photo, height: ph, style: { width: cs.photo, height: ph, objectFit: "cover", objectPosition: "center 25%" } } }
+			: el("div", { fontSize: Math.round(cs.photo / 3), fontWeight: 800, color: C.ink3 }, initials));
+	const nameEl = el("div", { fontFamily: "Serif", fontWeight: 700, fontSize: nameSize, lineHeight: 1.02 }, p.name);
+	const roleEl = el("div", { marginTop: 8, fontSize: cs.role, fontWeight: 600, color: C[p.party] || C.ink2 }, `${PARTY[p.party] || p.party || ""} · ${role}`);
+	const bannerEl = el("div", { marginTop: 14, flexShrink: 0, background: C[st], borderRadius: 14, padding: `${Math.round(bannerSize * 0.28)}px ${Math.round(bannerSize * 0.5)}px`,
+		fontSize: bannerSize, fontWeight: 800, color: "#ffffff", lineHeight: 1.1 }, head);
+	const factsEl = el("div", { flexDirection: "column", flexShrink: 0, marginTop: chips.length ? 4 : 14 },
+		facts.slice(0, chips.length && !square ? 2 : 3).map((t) => el("div", { fontSize: cs.facts, fontWeight: 600, marginBottom: 4, lineHeight: 1.15 }, t)),
+		p.phone ? el("div", { fontSize: cs.phone, fontWeight: 700, color: C.supports, marginTop: 4 }, `Call ${p.phone}`) : null);
+	// Fixed height so the footer always shows; sizes too large for the card get cut off (the admin preview shows it).
+	const body = square
+		? el("div", { flexDirection: "column", padding: `${PAD - 8}px ${PAD}px 0 ${PAD}px`, height: H - strip - footH, flexShrink: 0, overflow: "hidden" },
+			el("div", { flexDirection: "row", alignItems: "flex-end", flexShrink: 0 }, photoBox,
+				el("div", { flexDirection: "column", marginLeft: 32, width: W - PAD * 2 - cs.photo - 32 }, nameEl, roleEl)),
+			bannerEl, chipRow, factsEl,
+			cs.sources ? el("div", { fontSize: Math.round(cs.footer * 0.75), color: C.ink3, marginTop: 14 }, src) : null)
+		: el("div", { flexDirection: "row", padding: `${PAD - 8}px ${PAD}px 0 ${PAD}px`, height: H - strip - footH, flexShrink: 0, overflow: "hidden" },
+			photoBox, el("div", { flexDirection: "column", marginLeft: 36, width: colW }, nameEl, roleEl, bannerEl, chipRow, factsEl));
 	const tree = el("div", { width: W, height: H, flexDirection: "column", background: C.bg, fontFamily: "Sans", color: C.ink },
 		el("div", { height: strip, width: W, background: C[st] }),
-		// Fixed height so the footer always shows; sizes too large for the card get cut off (the admin preview shows it).
-		el("div", { flexDirection: "row", padding: `${PAD - 8}px ${PAD}px 0 ${PAD}px`, height: H - strip - footH, flexShrink: 0, overflow: "hidden" },
-			el("div", { width: cs.photo, height: Math.round(cs.photo * 1.2), borderRadius: 20, overflow: "hidden", background: C.panel, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-				photo
-					? { type: "img", props: { src: photo, width: cs.photo, height: Math.round(cs.photo * 1.2), style: { width: cs.photo, height: Math.round(cs.photo * 1.2), objectFit: "cover", objectPosition: "center 25%" } } }
-					: el("div", { fontSize: Math.round(cs.photo / 3), fontWeight: 800, color: C.ink3 }, initials)),
-			el("div", { flexDirection: "column", marginLeft: 36, width: colW },
-				el("div", { fontFamily: "Serif", fontWeight: 700, fontSize: nameSize, lineHeight: 1.02 }, p.name),
-				el("div", { marginTop: 8, fontSize: cs.role, fontWeight: 600, color: C[p.party] || C.ink2 }, `${PARTY[p.party] || p.party || ""} · ${role}`),
-				el("div", { marginTop: 14, background: C[st], borderRadius: 14, padding: `${Math.round(bannerSize * 0.28)}px ${Math.round(bannerSize * 0.5)}px`,
-					fontSize: bannerSize, fontWeight: 800, color: "#ffffff", lineHeight: 1.1 }, head),
-				chipRow,
-				el("div", { flexDirection: "column", marginTop: chips.length ? 4 : 14 },
-					facts.slice(0, chips.length ? 2 : 3).map((t) => el("div", { fontSize: cs.facts, fontWeight: 600, marginBottom: 4, lineHeight: 1.15 }, t)),
-					p.phone ? el("div", { fontSize: cs.phone, fontWeight: 700, color: C.supports, marginTop: 4 }, `Call ${p.phone}`) : null))),
+		body,
 		el("div", { height: footH, flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: `0 ${PAD}px`, borderTop: `2px solid ${C.line}` },
 			el("div", { flexDirection: "row", alignItems: "baseline", fontSize: cs.footer, fontWeight: 700 },
 				el("span", { fontFamily: "Serif", color: C.ink }, "Who Stands"), el("span", { fontFamily: "Serif", color: C.opposes, marginLeft: 8 }, "In The Way"),
 				el("span", { color: C.ink2, marginLeft: 16, fontWeight: 600 }, host)),
-			cs.sources ? el("div", { fontSize: Math.round(cs.footer * 0.7), color: C.ink3 }, src) : null));
+			cs.sources && !square ? el("div", { fontSize: Math.round(cs.footer * 0.7), color: C.ink3 }, src) : null));
 
 	const svg = await satori(tree, { width: W, height: H, fonts: FONTS });
 	return new Resvg(svg, { fitTo: { mode: "width", value: W } }).render().asPng();

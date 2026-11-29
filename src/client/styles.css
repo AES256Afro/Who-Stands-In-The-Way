@@ -443,3 +443,4 @@ textarea[name="data"] { width: 100%; font: calc(12px * var(--ts-all) * var(--ts-
 @media (max-width: 900px) { .card-designer { grid-template-columns: 1fr; } }
 #cd-img { width: min(600px, 100%); }
 #cd-img-small { width: min(360px, 100%); }
+#cd-img-sq { width: min(360px, 100%); }

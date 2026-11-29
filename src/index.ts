@@ -417,7 +417,7 @@ async function admin(req, env, parts) {
 			const up = await db.prepare("SELECT type, data FROM photos WHERE politician_id = ?").bind(p.id).first();
 			if (up && up.type !== "image/webp") p.photo_data = `data:${up.type};base64,${up.data}`;
 		}
-		const png = await renderCard(p, new URL(req.url).host, cs);
+		const png = await renderCard(p, new URL(req.url).host, cs, new URL(req.url).searchParams.get("square") === "1");
 		return new Response(png, { headers: { "content-type": "image/png", "cache-control": "no-store" } });
 	}
 	if (table === "look" && method === "PUT") {
@@ -703,17 +703,17 @@ async function highlightList(env, p) {
 }
 // Changes whenever anything drawn on the card changes, so previews refetch instead of showing a stale card.
 // Bump when the card layout in src/og/card.js changes, so cached cards and link previews are redrawn.
-const CARD_LAYOUT = 2;
+const CARD_LAYOUT = 3;
 const cardVersion = async (p) => {
 	const key = [p.name, p.role, p.party, p.stance, p.health, p.emp, p.raised, p.phone, p.photo_url, p.chamber, p.district, p.sdistrict, p.aipac, p.israel_career, p.trackaipac, JSON.stringify(p.highlights || []), JSON.stringify(p.card || {}), CARD_LAYOUT].join("|");
 	const d = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(key)));
 	return [...d.slice(0, 5)].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
-async function cardImage(req, env, ctx, id) {
+async function cardImage(req, env, ctx, id, square = false) {
 	const p = await cardData(env, id);
 	if (!p) return new Response("Not found", { status: 404 });
 	const v = await cardVersion(p);
-	const key = new Request(`${new URL(req.url).origin}/m/${encodeURIComponent(id)}.png?v=${v}`);
+	const key = new Request(`${new URL(req.url).origin}/m/${encodeURIComponent(id)}${square ? "-square" : ""}.png?v=${v}`);
 	const cache = caches.default;
 	const hit = await cache.match(key);
 	if (hit) return hit;
@@ -723,7 +723,7 @@ async function cardImage(req, env, ctx, id) {
 		if (up && up.type !== "image/webp") p.photo_data = `data:${up.type};base64,${up.data}`;
 	}
 	const { renderCard } = await import("./og/card.js");
-	const png = await renderCard(p, new URL(req.url).host, p.card);
+	const png = await renderCard(p, new URL(req.url).host, p.card, square);
 	const res = new Response(png, { headers: { "content-type": "image/png", "cache-control": new URL(req.url).searchParams.has("v") ? "public, max-age=86400" : "public, max-age=600" } });
 	ctx.waitUntil(cache.put(key, res.clone()));
 	return res;
@@ -861,7 +861,9 @@ export default {
 			await ready;
 			const id = decodeURIComponent(url.pathname.slice(3)).split("/")[0];
 			if (id.endsWith(".png")) {
-				try { return await cardImage(req, env, ctx, id.slice(0, -4)); }
+				// /m/<id>.png is the link-preview card; /m/<id>-square.png the 1080x1080 one for Instagram.
+				const sq = id.endsWith("-square.png");
+				try { return await cardImage(req, env, ctx, id.slice(0, sq ? -11 : -4), sq); }
 				catch (e) { console.error("card", id, String(e?.stack || e)); return Response.redirect(`${url.origin}/og.png`, 302); }
 			}
 			return sharePage(req, env, id);

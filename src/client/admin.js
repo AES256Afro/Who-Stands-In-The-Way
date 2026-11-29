@@ -163,7 +163,8 @@ function cardDesigner(d) {
 		<label>Sources line at the bottom <input type="checkbox" id="cd-sources"${(cur.sources ?? 1) ? " checked" : ""}> <b></b></label>
 	</div>
 	<div class="cd-previews"><figure><img id="cd-img" alt="Share card preview" width="600" height="315"><figcaption>Full size, halved</figcaption></figure>
-		<figure><img id="cd-img-small" alt="" width="400" height="210"><figcaption>About how Discord and X show it</figcaption></figure></div>
+		<figure><img id="cd-img-small" alt="" width="400" height="210"><figcaption>About how Discord and X show it</figcaption></figure>
+		<figure><img id="cd-img-sq" alt="Square card preview" width="360" height="360"><figcaption>Square card (Instagram), halved</figcaption></figure></div>
 	<div class="actions"><button type="button" class="btn primary" data-card-save>Save share card</button><button type="button" class="btn" data-card-reset>Back to the default card</button></div></div>`;
 }
 let cardTimer = 0;
@@ -173,7 +174,7 @@ function cardPreview() {
 		const who = ($("#cd-who")?.value || "").split(" · ").pop();
 		if (!S.data.politicians.some((p) => p.id === who) || !$("#cd-img")) return;
 		const src = `/api/admin/card_preview/${encodeURIComponent(who)}?cs=${encodeURIComponent(JSON.stringify(cardVals()))}`;
-		$("#cd-img").src = src; $("#cd-img-small").src = src;
+		$("#cd-img").src = src; $("#cd-img-small").src = src; $("#cd-img-sq").src = src + "&square=1";
 	}, 250);
 }
 
