@@ -8,6 +8,7 @@ import { renderStates, renderState, bindStates, stateName } from "./states.js";
 import { agendaHtml, bindAgenda, renderFocus, bindFocus } from "./focus.js";
 import { renderInfluence, bindInfluence } from "./influence.js";
 import { renderMethod } from "./method.js";
+import { renderWhy } from "./why.js";
 import { mapHtml, stateHtml, renderIssues, renderElections, issueMatrix, leanBox, LEAN, bindViews, zipBox, renderZip, bindZip, votesBox, renderVotes, voteScore, drawDistricts } from "./views.js";
 
 export const STANCE = {
@@ -354,7 +355,7 @@ export const chrome = () => `${S.admin ? `<div class="adminbar"><div class="wrap
 	<div class="wrap"><header class="top"><a class="brand" href="#/"><img class="brand-mark" src="/favicon.svg?v=${h(S.data?.logo || "A")}" width="28" height="28" alt=""><span class="brand-text">Who Stands <span>In The Way</span></span></a>
 	<div class="gsearch"><input type="search" id="gsq" placeholder="Search a politician" autocomplete="off" aria-label="Search politicians" aria-controls="gsr" aria-expanded="false">
 		<div id="gsr" class="gsr" role="listbox" hidden></div></div>
-	<nav><a class="btn ghost" href="#/">Dashboard</a><a class="btn ghost" href="#/zip">Find your rep</a><a class="btn ghost" href="#/votes">Key votes</a><a class="btn ghost" href="#/money">Money</a><a class="btn ghost" href="#/influence">Money &amp; votes</a><a class="btn ghost" href="#/states">States</a><a class="btn ghost" href="#/focus/TX">Texas</a><a class="btn ghost" href="#/issues">Issues</a><a class="btn ghost" href="#/changes">Changes</a><a class="btn ghost" href="#/method">How we count</a><a class="btn ghost" href="#/elections">2026 results</a><a class="btn" href="#/admin">${S.admin ? "Admin panel" : "Admin"}</a>
+	<nav><a class="btn ghost" href="#/">Dashboard</a><a class="btn ghost" href="#/zip">Find your rep</a><a class="btn ghost" href="#/votes">Key votes</a><a class="btn ghost" href="#/money">Money</a><a class="btn ghost" href="#/influence">Money &amp; votes</a><a class="btn ghost" href="#/states">States</a><a class="btn ghost" href="#/focus/TX">Texas</a><a class="btn ghost" href="#/issues">Issues</a><a class="btn ghost" href="#/changes">Changes</a><a class="btn ghost" href="#/why">Why M4A</a><a class="btn ghost" href="#/method">How we count</a><a class="btn ghost" href="#/elections">2026 results</a><a class="btn" href="#/admin">${S.admin ? "Admin panel" : "Admin"}</a>
 		<button type="button" class="btn ghost theme-btn" data-theme-toggle aria-label="Switch light or dark mode" title="Light or dark">◐</button></nav></header></div>`;
 export const footer = () => `<footer><div class="wrap">Baseline: the Congress sworn in January 3, 2027, from <a href="${url(S.data.meta?.roster_source || "https://en.wikipedia.org/wiki/120th_United_States_Congress")}" target="_blank" rel="noopener">Wikipedia's 120th Congress roster</a> (checked against Wikidata); returning members' accounts from the <a href="https://github.com/unitedstates/congress-legislators" target="_blank" rel="noopener">congress-legislators</a> project; returning members' support = sponsors and cosponsors of the 119th Congress bill on <a href="https://www.congress.gov/bill/119th-congress/house-bill/3069" target="_blank" rel="noopener">congress.gov</a>; money from <a href="https://www.fec.gov/data/browse-data/?tab=bulk-data" target="_blank" rel="noopener">FEC bulk filings</a> (2025–26 cycle); lean starts from each member's voting record (<a href="https://voteview.com" target="_blank" rel="noopener">Voteview</a> DW-NOMINATE, 119th Congress) and can be overridden by hand; newcomers' stances researched from campaign statements in November 2026 and linked to their source. "Not on record" means not a cosponsor and nothing documented yet. Everything after the baseline is maintained by hand.</div></footer>`;
 
@@ -557,7 +558,7 @@ async function openProfile(id) {
 				if (!pl.is_primary && st === "unknown" && !S.admin) return `<p class="note"><b>${h(pl.name)}:</b> nothing on record yet.</p>`;
 				return `<div class="stance-box" style="--stance:var(--s-${st})"><div class="lbl">${h(pl.name)}</div><div class="val">${h(STANCE[st])}</div>
 					<p>${h(x?.note || (st === "unknown" ? (pl.is_primary ? "Not a cosponsor, and nothing documented yet." : "Nothing documented yet.") : ""))} ${x?.source_url ? `<a href="${url(x.source_url)}" target="_blank" rel="noopener">Source ↗</a>` : ""}</p>
-					${x?.updated_at ? `<p class="note">Updated ${h(fmtDate(x.updated_at))}</p>` : ""}
+					${x?.updated_at || pl.is_primary ? `<p class="note">${x?.updated_at ? `Updated ${h(fmtDate(x.updated_at))}` : ""}${x?.updated_at && pl.is_primary ? " · " : ""}${pl.is_primary ? `<a href="#/method">How we count</a>${st === "public_option" ? ` · <a href="#/why">Why a public option isn't enough</a>` : ""}` : ""}</p>` : ""}
 					${S.admin ? adminProfileTools.stance(p, pl, x) : ""}</div>`;
 			}).join("")}
 			${p.notes ? `<p class="note">${h(p.notes)}</p>` : ""}
@@ -697,6 +698,7 @@ function route() {
 		else if (page.startsWith("#/state/")) renderState(page.split("/")[2] || "");
 		else if (page.startsWith("#/influence")) renderInfluence();
 		else if (page.startsWith("#/method")) renderMethod();
+		else if (page.startsWith("#/why")) renderWhy();
 		else if (page.startsWith("#/money")) renderMoney(page.split("/").slice(2));
 		else if (page.startsWith("#/zip")) renderZip(decodeURIComponent(page.split("/")[2] || ""));
 		else renderMain();

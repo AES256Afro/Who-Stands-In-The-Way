@@ -503,3 +503,9 @@ textarea[name="data"] { width: 100%; font: calc(12px * var(--ts-all) * var(--ts-
 .party-split { font-size: calc(15px * var(--ts-all)); color: var(--ink-2); }
 .party-split b { color: var(--ink); }
 .theme-btn { font-size: calc(16px * var(--ts-all)); padding-left: 10px; padding-right: 10px; }
+.why .card { margin: 14px 0; }
+.why .card > p { max-width: 75ch; }
+.facts { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
+.facts li { border-top: 1px solid var(--line); padding-top: 10px; }
+.facts li p { margin: 0 0 4px; font-size: calc(16px * var(--ts-all)); max-width: 75ch; }
+.facts li a { font-size: calc(12.5px * var(--ts-all) * var(--ts-small)); color: var(--ink-3); }
