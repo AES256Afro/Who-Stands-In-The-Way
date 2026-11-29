@@ -378,6 +378,60 @@ function stateMoney(p, f) {
 }
 
 // ------------------------------------------------------------------ profile drawer
+// ------------------------------------------------------------------ profile header pieces
+const STATE_FULL = (st) => stateName(st) || st;
+const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+function eyebrow(p) {
+	if (p.chamber === "senate") return `U.S. Senate · ${STATE_FULL(p.state)}`;
+	if (p.chamber === "house") return `U.S. House · ${p.district ? `${STATE_FULL(p.state)}'s ${ordinal(p.district)} District` : `${STATE_FULL(p.state)} at large`}`;
+	if (p.chamber === "governor") return `Governor · ${STATE_FULL(p.state)}`;
+	if (p.chamber === "executive") return "Executive branch";
+	return `${STATE_FULL(p.state)} ${p.chamber === "state_upper" ? "Senate" : p.chamber === "state_lower" ? "House" : "official"}`;
+}
+function profileCrumb(p, state) {
+	const where = state ? `<a href="#/state/${h(p.state)}">${h(STATE_FULL(p.state))}</a>`
+		: p.state ? `<button type="button" class="linkish" data-jump="deleg" title="Jump to the ${h(STATE_FULL(p.state))} delegation">${h(STATE_FULL(p.state))}</button>` : "";
+	return `<nav class="crumb" aria-label="Breadcrumb"><a href="#/">${state ? "States" : "Congress"}</a>${where ? ` / ${where}` : ""} / <span>${h(p.name)}</span></nav>`;
+}
+function profilePills(p) {
+	const pills = [`<span class="pill-t party-${h(p.party)}">${h(PARTY[p.party] || p.party || "")}</span>`];
+	pills.push(`<span class="pill-t">${p.status === "incoming" ? "Member-elect" : p.status === "departing" ? "Leaving Jan 3, 2027" : "Serving"}</span>`);
+	if (p.next_election) pills.push(`<span class="pill-t">Next election ${h(year(p.next_election))}</span>`);
+	return `<div class="pills">${pills.join("")}</div>`;
+}
+function contactRow(p) {
+	const b = [];
+	if (p.website) b.push(`<a class="btn small" href="${url(p.website)}" target="_blank" rel="noopener">Official website ↗</a>`);
+	if (p.contact_form) b.push(`<a class="btn small" href="${url(p.contact_form)}" target="_blank" rel="noopener">Contact form ↗</a>`);
+	if (p.phone) b.push(`<a class="btn small" href="${tel(p.phone)}">${p.phone_label && /district/i.test(p.phone_label) ? "Office" : "DC office"} ${h(p.phone)}</a>`);
+	return b.length ? `<div class="contact-row">${b.join("")}</div>` : (p.status === "incoming" ? `<p class="note">Office contacts are added once members are sworn in on January 3, 2027.</p>` : "");
+}
+// The answers people come for, in one box: stance, the outside tracker's answer, and the money.
+function atAGlance(p, pos, f) {
+	const row = S.byId?.get(p.id) || p, st = pos.m4a?.stance || "unknown", rows = [];
+	rows.push(["Medicare for All", `${pill(st)}`]);
+	const mt = S.data.meta?.m4atracker?.members?.[p.id];
+	if (mt) rows.push(["Medicare for All Tracker says", `<a href="https://medicare4alltracker.com/members/${h(mt[1])}" target="_blank" rel="noopener">${mt[0] === "YES" ? "Yes" : "No"} ↗</a>`]);
+	for (const pl of S.data.policies.filter((x) => !x.is_primary && pos[x.id] && pos[x.id].stance !== "unknown")) rows.push([pl.name, pill(pos[pl.id].stance)]);
+	for (const x of highlightsOf(row).filter((x) => x.key !== "dsa" && !S.data.policies.some((pl) => pl.id === x.key))) rows.push([x.label, `<b>${h(x.value)}</b>`]);
+	const lead = (f?.leadership || []).reduce((a, l) => a + (l.health_total || 0), 0), hp = (f?.health_total || 0) + lead, he = f?.employees?.total || 0;
+	if (hp > 0) rows.push(["Health-industry PACs, 2025-26", `<b>${money(hp)}</b>`]);
+	if (he > 0) rows.push(["Health-industry employees, 2025-26", `<b>${money(he)}</b>`]);
+	return `<section class="glance"><div class="eyebrow">At a glance</div>${rows.map(([k, v]) => `<div class="glance-row"><span>${h(k)}</span><span>${v}</span></div>`).join("")}</section>`;
+}
+// Everyone in the member's state delegation, House and Senate, colored by Medicare for All stance.
+function delegationGrid(p) {
+	const all = S.data.politicians.filter((x) => x.state === p.state && (x.chamber === "senate" || x.chamber === "house"))
+		.sort((a, b) => (a.chamber === "senate" ? -1 : 1) - (b.chamber === "senate" ? -1 : 1) || (a.district || 0) - (b.district || 0) || a.last.localeCompare(b.last));
+	if (all.length < 2) return "";
+	const m4a = new Map(S.data.positions.filter((x) => x.policy_id === "m4a").map((x) => [x.politician_id, x.stance]));
+	const st = (id) => m4a.get(id) || "unknown";
+	return `<section id="deleg"><h3>${h(STATE_FULL(p.state))} delegation <small>${all.filter((x) => st(x.id) === "supports").length} of ${all.length} support Medicare for All</small></h3>
+		<div class="deleg">${all.map((x) => `<button type="button" class="deleg-tile${x.id === p.id ? " me" : ""}" data-id="${h(x.id)}" style="--stance:var(--s-${st(x.id)})">
+			<span class="dt-seat">${x.chamber === "senate" ? "Senate" : `${h(x.state)}-${x.district || "AL"}`}</span><span class="dt-dot"></span>
+			<b>${h(x.last || x.name)}</b><small>${h(STANCE[st(x.id)])}</small></button>`).join("")}</div></section>`;
+}
+
 async function openProfile(id) {
 	const dlg = $("#drawer");
 	let d;
@@ -434,14 +488,15 @@ async function openProfile(id) {
 				${l.top.length ? `<details class="admin"><summary>Top PAC donors to ${h(l.name)}</summary><table class="t">${l.top.map((x) => `<tr><td><a href="https://www.fec.gov/data/committee/${h(x.id)}/" target="_blank" rel="noopener">${h(x.name)}</a></td><td class="n">${money(x.amount)}</td></tr>`).join("")}</table></details>` : ""}
 				<p class="note">A leadership PAC is a second fund the member controls. PACs that already gave the campaign the legal maximum can give here too. <a href="https://www.fec.gov/data/committee/${h(l.id)}/" target="_blank" rel="noopener">FEC filing ↗</a></p>`).join("")}`;
 	}
-	dlg.innerHTML = `<div class="dhead">${avatar(p)}
-			<div style="flex:1"><h2>${h(p.name)}</h2><div class="meta"><span class="party ${h(p.party)}">${h(PARTY[p.party] || p.party)}</span> · ${state ? h(seat(p)) : h(p.role) + (p.chamber === "executive" ? "" : " · " + h(seat(p)))}${p.status === "incoming" ? " · new in 2027" : ""}</div>
-				<div class="meta">${p.status === "departing" ? "Leaving Congress January 3, 2027" : `${p.term_end ? `Serving ${p.status === "incoming" || p.chamber === "house" ? "Jan 3, 2027" : "now"} – ${h(fmtDate(p.term_end))}` : ""}${p.next_election ? ` · <b>next election ${h(fmtDate(p.next_election))}</b>` : ""}`}</div>
+	dlg.innerHTML = `${profileCrumb(p, state)}<div class="dhead">${avatar(p)}
+			<div style="flex:1"><div class="eyebrow">${h(eyebrow(p))}</div><h2>${h(p.name)}</h2>${profilePills(p)}
+				<div class="meta">${p.status === "departing" ? "Leaving Congress January 3, 2027" : p.term_end ? `Serving ${p.status === "incoming" || p.chamber === "house" ? "Jan 3, 2027" : "now"} – ${h(fmtDate(p.term_end))}` : ""}</div>
 				${(() => { const r = S.byId?.get(p.id) || p, b = caucusBadges(r, { links: true }) + aipacBadge(r, { own: !aipacLine(r) }); return b ? `<div class="rtags dtags">${b}</div>` : ""; })()}
-				${(() => { const r = S.byId?.get(p.id) || p, c = highlightChips(r); return c ? `<div class="dhl">${c}</div>` : ""; })()}
-				${(() => { const r = S.byId?.get(p.id) || p; if (highlightsOf(r).some((x) => x.key === "pro_israel")) return ""; const l = aipacLine(r); return l ? `<div class="meta aipac-line"><button type="button" class="linkish" data-jump="aipac" title="Jump to the AIPAC breakdown">${h(l)}</button></div>` : ""; })()}</div>
+				${state ? (() => { const r = S.byId?.get(p.id) || p, c = highlightChips(r); return c ? `<div class="dhl">${c}</div>` : ""; })() : ""}</div>
 			<div class="links dact">${callBtn(p, "btn primary call")}<button class="btn" data-close aria-label="Close">Close</button></div></div>
 		<div class="dbody">
+			${contactRow(p)}
+			${state ? "" : atAGlance(p, pos, f)}
 			${shareButtons(p.id)}
 			<h3>Where they stand</h3>
 			${S.data.policies.map((pl) => {
@@ -465,6 +520,7 @@ async function openProfile(id) {
 			<div class="feed">${d.appearances.map((a) => appHtml(a, false)).join("") || `<p class="note">No appearances documented yet.</p>`}</div>
 			${S.admin ? adminProfileTools.appearance(p) : ""}
 			${xSection(p, d.appearances)}
+			${state ? "" : delegationGrid(p)}
 			<div id="phist"></div>
 			<h3>Call or write them</h3>
 			<div class="contact">
