@@ -294,6 +294,12 @@ function renderMain() {
 			<div>
 				<div class="eyebrow">${d.policies.length > 1 ? `<select id="policy" aria-label="Policy">${d.policies.map((p) => opt(p.id, p.name, S.policy)).join("")}</select>` : h(pol.name)} · ${h([pol.bill_house, pol.bill_senate].filter(Boolean).join(" / "))}</div>
 				<h1><em>${yes}</em> of ${voting.length} in the ${next ? "next" : "current"} Congress are on record for ${h(pol.name)}.</h1>
+				<p class="party-split">${(() => {
+					// The pressure point: how much of each party is on record.
+					const dem = voting.filter((p) => p.party === "D" || p.party === "I"), rep = voting.filter((p) => p.party === "R");
+					const y = (ms) => ms.filter((p) => stanceOf(p.id) === "supports").length;
+					return `<b>${y(dem)} of ${dem.length}</b> Democrats and independents who caucus with them · <b>${y(rep)} of ${rep.length}</b> Republicans`;
+				})()}</p>
 				<p>${h(pol.description || "")} Everyone else is standing in the way until they say otherwise.</p>
 				${next ? `<div class="kv split">
 					<div><b>${backYes} <small>of ${back.length}</small></b><span>Returning members on record</span></div>
@@ -348,7 +354,8 @@ export const chrome = () => `${S.admin ? `<div class="adminbar"><div class="wrap
 	<div class="wrap"><header class="top"><a class="brand" href="#/"><img class="brand-mark" src="/favicon.svg?v=${h(S.data?.logo || "A")}" width="28" height="28" alt=""><span class="brand-text">Who Stands <span>In The Way</span></span></a>
 	<div class="gsearch"><input type="search" id="gsq" placeholder="Search a politician" autocomplete="off" aria-label="Search politicians" aria-controls="gsr" aria-expanded="false">
 		<div id="gsr" class="gsr" role="listbox" hidden></div></div>
-	<nav><a class="btn ghost" href="#/">Dashboard</a><a class="btn ghost" href="#/zip">Find your rep</a><a class="btn ghost" href="#/votes">Key votes</a><a class="btn ghost" href="#/money">Money</a><a class="btn ghost" href="#/influence">Money &amp; votes</a><a class="btn ghost" href="#/states">States</a><a class="btn ghost" href="#/focus/TX">Texas</a><a class="btn ghost" href="#/issues">Issues</a><a class="btn ghost" href="#/changes">Changes</a><a class="btn ghost" href="#/method">How we count</a><a class="btn ghost" href="#/elections">2026 results</a><a class="btn" href="#/admin">${S.admin ? "Admin panel" : "Admin"}</a></nav></header></div>`;
+	<nav><a class="btn ghost" href="#/">Dashboard</a><a class="btn ghost" href="#/zip">Find your rep</a><a class="btn ghost" href="#/votes">Key votes</a><a class="btn ghost" href="#/money">Money</a><a class="btn ghost" href="#/influence">Money &amp; votes</a><a class="btn ghost" href="#/states">States</a><a class="btn ghost" href="#/focus/TX">Texas</a><a class="btn ghost" href="#/issues">Issues</a><a class="btn ghost" href="#/changes">Changes</a><a class="btn ghost" href="#/method">How we count</a><a class="btn ghost" href="#/elections">2026 results</a><a class="btn" href="#/admin">${S.admin ? "Admin panel" : "Admin"}</a>
+		<button type="button" class="btn ghost theme-btn" data-theme-toggle aria-label="Switch light or dark mode" title="Light or dark">◐</button></nav></header></div>`;
 export const footer = () => `<footer><div class="wrap">Baseline: the Congress sworn in January 3, 2027, from <a href="${url(S.data.meta?.roster_source || "https://en.wikipedia.org/wiki/120th_United_States_Congress")}" target="_blank" rel="noopener">Wikipedia's 120th Congress roster</a> (checked against Wikidata); returning members' accounts from the <a href="https://github.com/unitedstates/congress-legislators" target="_blank" rel="noopener">congress-legislators</a> project; returning members' support = sponsors and cosponsors of the 119th Congress bill on <a href="https://www.congress.gov/bill/119th-congress/house-bill/3069" target="_blank" rel="noopener">congress.gov</a>; money from <a href="https://www.fec.gov/data/browse-data/?tab=bulk-data" target="_blank" rel="noopener">FEC bulk filings</a> (2025–26 cycle); lean starts from each member's voting record (<a href="https://voteview.com" target="_blank" rel="noopener">Voteview</a> DW-NOMINATE, 119th Congress) and can be overridden by hand; newcomers' stances researched from campaign statements in November 2026 and linked to their source. "Not on record" means not a cosponsor and nothing documented yet. Everything after the baseline is maintained by hand.</div></footer>`;
 
 // ------------------------------------------------------------------ state campaign money (state agencies' open data)
@@ -461,7 +468,10 @@ function takeAction(p, st) {
 }
 
 // Everyone in the member's state delegation, House and Senate, colored by Medicare for All stance.
-function delegationGrid(p) {
+function delegationGrid(p) { return delegationFor(p.state, p.id); }
+// The state's congressional delegation as tiles; me marks the profile being viewed.
+export function delegationFor(stCode, me) {
+	const p = { state: stCode, id: me };
 	const all = S.data.politicians.filter((x) => x.state === p.state && (x.chamber === "senate" || x.chamber === "house"))
 		.sort((a, b) => (a.chamber === "senate" ? -1 : 1) - (b.chamber === "senate" ? -1 : 1) || (a.district || 0) - (b.district || 0) || a.last.localeCompare(b.last));
 	if (all.length < 2) return "";
@@ -708,6 +718,12 @@ function bind() {
 		const cg = t.closest("[data-congress]");
 		if (cg) { S.congress = Number(cg.dataset.congress); S.mapState = ""; S.f.cohort = ""; applyCongress(); renderMain(); return; }
 		if (t.closest("[data-logout]")) { e.preventDefault(); await api("logout", { method: "POST" }); toast("Signed out"); markDirty(); await refresh(); return; }
+		if (t.closest("[data-theme-toggle]")) {
+			const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+			document.documentElement.dataset.theme = dark ? "light" : "dark";
+			try { localStorage.setItem("wsitw-theme", document.documentElement.dataset.theme); } catch {}
+			return;
+		}
 		if (t.closest("[data-copy-script]")) {
 			const txt = $("#drawer #callscript")?.textContent || "";
 			try { await navigator.clipboard.writeText(txt); toast("Script copied"); } catch { toast("Select the script and copy it", true); }

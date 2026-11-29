@@ -18,7 +18,8 @@ function loadWidgets() {
 	});
 	return wjs;
 }
-const theme = () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+// The visitor's pick from the header toggle, else the device setting.
+const theme = () => document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 const embed = (id) => `<blockquote class="twitter-tweet" data-theme="${theme()}" data-dnt="true"><a href="https://twitter.com/i/status/${h(id)}">View post on X</a></blockquote>`;
 
 export function xSection(p, appearances) {

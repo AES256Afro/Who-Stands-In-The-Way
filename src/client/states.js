@@ -1,5 +1,5 @@
 // State government: governors (now and from 2027) and state legislators, with single-payer stances.
-import { S, h, url, api, toast, chrome, footer, pill, avatar, short, STANCE, STANCE_ORDER, PARTY } from "./main.js";
+import { S, h, url, api, toast, chrome, footer, pill, avatar, short, STANCE, STANCE_ORDER, PARTY, delegationFor } from "./main.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const NAMES = {
@@ -70,6 +70,7 @@ export async function renderState(st) {
 	$("#app").innerHTML = `${chrome()}<main class="wrap">
 		<p><a href="#/states">← All states</a></p>
 		<div class="section-title"><h2>${h(stateName(st))}</h2><span><a href="#/elections/${h(st)}">2026 federal results</a></span></div>
+		${delegationFor(st, null)}
 		${govs.length ? `<h3 class="mini">${st === "DC" ? "Mayor" : "Governor"}</h3><div class="list compact">${govs.sort((a, b) => (a.status === "departing") - (b.status === "departing")).map(card).join("")}</div>` : ""}
 		<div class="filters" style="position:static"><input type="search" id="stq" placeholder="Search name or district" value="${h(f.q)}">
 			<select id="stst">${opt("", "Any stance", f.stance)}${STANCE_ORDER.map((s) => opt(s, STANCE[s], f.stance)).join("")}</select>

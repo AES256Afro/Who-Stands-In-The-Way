@@ -9,8 +9,9 @@
 	--sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--radius: 10px;
 }
+/* Dark colors: the device setting unless the visitor picked a theme (header toggle, data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
-	:root {
+	:root:not([data-theme="light"]) {
 		--bg: #111214; --surface: #1a1b1e; --surface-2: #232529; --ink: #f1f0ec; --ink-2: #b9bbc1; --ink-3: #8a8d95;
 		--line: #2f3136; --accent: #f1f0ec;
 		--s-public_option: #b98b00; --s-unknown: #50545c;
@@ -19,6 +20,14 @@
 		--m-ind: #7f9fd0; --m-pac: #f1f0ec; --m-party: #6d7482; --m-self: #a8976d; --m-other: #3a3d43;
 	}
 }
+:root[data-theme="dark"] {
+		--bg: #111214; --surface: #1a1b1e; --surface-2: #232529; --ink: #f1f0ec; --ink-2: #b9bbc1; --ink-3: #8a8d95;
+		--line: #2f3136; --accent: #f1f0ec;
+		--s-public_option: #b98b00; --s-unknown: #50545c;
+		--p-D: #6a9cf0; --p-R: #ee7a72; --p-I: #a99fd0;
+		--l-left3: #3d6ec0; --l-left2: #5f8fe0; --l-left1: #9db9ea; --l-center: #8a8e96; --l-right1: #eaa69d; --l-right2: #e2685c; --l-right3: #b8392e; --l-unknown: #43464d;
+		--m-ind: #7f9fd0; --m-pac: #f1f0ec; --m-party: #6d7482; --m-self: #a8976d; --m-other: #3a3d43;
+	}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
@@ -491,3 +500,6 @@ textarea[name="data"] { width: 100%; font: calc(12px * var(--ts-all) * var(--ts-
 .method-list li { margin: 6px 0; }
 .method-defs .glance-row { display: grid; grid-template-columns: 170px 1fr; align-items: start; }
 @media (max-width: 600px) { .method-defs .glance-row { grid-template-columns: 1fr; } }
+.party-split { font-size: calc(15px * var(--ts-all)); color: var(--ink-2); }
+.party-split b { color: var(--ink); }
+.theme-btn { font-size: calc(16px * var(--ts-all)); padding-left: 10px; padding-right: 10px; }
