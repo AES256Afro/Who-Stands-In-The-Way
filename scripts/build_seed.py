@@ -972,38 +972,22 @@ for f_ in finance:
             industry_totals[k_][ch_] += amt_
             industry_totals[k_]["members"] += 1
 industry_totals = {k: {**v, "house": round(v["house"]), "senate": round(v["senate"])} for k, v in industry_totals.items()}
-# Medicare for All Tracker (medicare4alltracker.com): its Yes/No for every Democrat and independent caucusing
-# with them (scripts/m4atracker.py). Its Yes counts as support here, cited to its member page; its No is shown as
-# a cross-check only, because it covers public option, wishy-washy and opposed alike. A current cosponsor of the
-# Medicare for All Act stays a supporter even where the tracker says No.
-m4atracker = {}
-_mt = RAW / "research" / "m4atracker.json"
-if _mt.exists():
-    _mtd = json.load(open(_mt))
+# Own-words Medicare for All research for members whose label needed a fresh look (data/raw/research/m4a_ownwords.json:
+# [{politician_id, verdict, note, source_url, date}]). A verdict replaces the seeded stance; the note carries the source.
+_ow = RAW / "research" / "m4a_ownwords.json"
+if _ow.exists():
     _pos_by = {(x_["politician_id"], x_["policy_id"]): i_ for i_, x_ in enumerate(positions)}
-    _flipped = 0
-    for r_ in _mtd["members"]:
-        pid = r_.get("politician_id")
-        if not pid:
+    for r_ in json.load(open(_ow)):
+        if r_.get("verdict") not in ("supports", "public_option", "unclear", "opposes"):
             continue
-        url_ = f'https://medicare4alltracker.com/members/{r_["slug"]}'
-        m4atracker[pid] = [r_["stance"], r_["slug"]]
-        if r_["stance"] != "YES":
-            continue
-        i_ = _pos_by.get((pid, "m4a"))
-        cur = positions[i_] if i_ is not None else None
-        if cur and cur["stance"] == "supports":
-            continue
-        earlier = re.sub(r"^Researched Nov 2026:\s*", "", (cur or {}).get("note") or "").strip()
-        rec = {"politician_id": pid, "policy_id": "m4a", "stance": "supports", "source_url": url_,
-               "note": f"Researched Nov 2026: Medicare for All Tracker (medicare4alltracker.com) counts them as a supporter (checked {_mtd['checked']})."
-                       + (f" Our earlier research: {earlier}" if earlier else "")}
+        rec = {"politician_id": r_["politician_id"], "policy_id": "m4a", "stance": r_["verdict"],
+               "note": "Researched Nov 2026: " + r_["note"], "source_url": r_.get("source_url") or ""}
+        i_ = _pos_by.get((r_["politician_id"], "m4a"))
         if i_ is None:
             positions.append(rec)
         else:
-            positions[i_] = {**cur, **rec}
-        _flipped += 1
-    print("Medicare for All Tracker:", len(m4atracker), "members,", _flipped, "now counted as supporters")
+            positions[i_] = {**positions[i_], **rec}
+    print("own-words M4A research rows:", len(json.load(open(_ow))))
 
 meta = {"congresses": [{"id": 120, "label": "120th Congress (from Jan 3, 2027)"},
                        {"id": 119, "label": "119th Congress (until Jan 3, 2027)"}], "default_congress": 120,
@@ -1011,7 +995,6 @@ meta = {"congresses": [{"id": 120, "label": "120th Congress (from Jan 3, 2027)"}
         "results_source": "https://en.wikipedia.org/wiki/2026_United_States_House_of_Representatives_elections",
         "congress": "120th", "sworn_in": "2027-01-03", "state_money": meta_state_money, "undecided": undecided,
         "influence": influence if sector_votes else [],
-        "m4atracker": {"checked": json.load(open(_mt))["checked"] if _mt.exists() else None, "members": m4atracker},
         "industry_totals": industry_totals,
         "industry_labels": INDUSTRY_LABEL,
         "sector_votes": {v["id"]: {k: v.get(k) for k in ("chamber", "date", "title", "industry_side", "industry_position", "industry_source_url", "source_url", "sector")}

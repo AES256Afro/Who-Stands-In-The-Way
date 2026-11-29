@@ -178,20 +178,6 @@ function cardPreview() {
 	}, 250);
 }
 
-// Where Medicare for All Tracker and this site disagree on who supports Medicare for All, for review.
-function trackerDisagreements(d) {
-	const mt = d.meta?.m4atracker?.members || {};
-	const m4a = new Map(d.positions.filter((x) => x.policy_id === "m4a").map((x) => [x.politician_id, x]));
-	const rows = Object.entries(mt).filter(([id, [ans]]) => (ans === "YES") !== (m4a.get(id)?.stance === "supports"))
-		.map(([id, [ans, slug]]) => ({ p: d.politicians.find((x) => x.id === id), ans, slug, x: m4a.get(id) })).filter((r) => r.p);
-	if (!rows.length) return "";
-	return `<details class="admin" open><summary>Medicare for All Tracker disagrees on ${rows.length} member${rows.length === 1 ? "" : "s"}</summary>
-		<table class="t"><tr><th>Member</th><th>Tracker</th><th>This site</th><th>Our evidence</th></tr>
-		${rows.map((r) => `<tr><td><a href="#/p/${h(r.p.id)}">${h(r.p.name)}</a></td><td><a href="https://medicare4alltracker.com/members/${h(r.slug)}" target="_blank" rel="noopener">${r.ans === "YES" ? "Yes" : "No"} ↗</a></td>
-			<td>${pill(r.x?.stance || "unknown")}</td><td class="note">${h((r.x?.note || "").slice(0, 140))}</td></tr>`).join("")}</table>
-		<p class="note">The tracker's Yes counts as support automatically. Where it says No but a member cosponsors the Medicare for All Act, the cosponsorship wins. Change any of these from the Stances list below or the member's profile.</p></details>`;
-}
-
 // ------------------------------------------------------------------ admin page
 export function renderAdmin() {
 	const app = $("#app");
@@ -211,7 +197,7 @@ export function renderAdmin() {
 			<div class="section-title"><h2>Recently logged</h2><span>${d.appearances.length} total</span></div>
 			<div class="feed">${d.appearances.slice(0, 25).map((a) => appHtml(a)).join("") || `<p class="note">Nothing logged yet. Your first entry will show up on the dashboard.</p>`}</div>`;
 	} else if (tab === "stances") {
-		body = `${trackerDisagreements(d)}<div class="filters" style="position:static"><input type="search" id="sq" placeholder="Search a name or state to change their stance" value="${h(S.sq || "")}">
+		body = `<div class="filters" style="position:static"><input type="search" id="sq" placeholder="Search a name or state to change their stance" value="${h(S.sq || "")}">
 			<label>Policy ${policySelect(S.policy).replace("<select ", '<select id="policy" ')}</label></div>
 			<div id="squick">${stanceRows()}</div>`;
 	} else if (tab === "outlets") {

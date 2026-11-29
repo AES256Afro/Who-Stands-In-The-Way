@@ -27,8 +27,6 @@ python3 scripts/israel_money.py
 python3 scripts/state_finance.py --refresh
 python3 scripts/agenda.py
 # Pro-Israel money: Track AIPAC's published totals, plus our own count from FEC bulk files (needs data/raw/bulk/pas2, cn, ccl, indiv22/24).
-# Medicare for All Tracker's Yes/No for Democrats in Congress (cross-check; its Yes counts as support).
-python3 scripts/m4atracker.py
 python3 scripts/trackaipac.py
 python3 scripts/israel_career.py
 # Current X profile pictures (slow: Internet Archive lookups; only new handles are looked up).
