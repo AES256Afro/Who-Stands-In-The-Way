@@ -111,6 +111,7 @@ export async function renderFocus(st) {
 	$("#app").innerHTML = `${chrome()}<main class="wrap">
 		<div class="section-title"><h2>${h(stateName(st))} politics</h2><span><a href="#/state/${h(st)}">Legislature</a> · <a href="#/elections/${h(st)}">2026 results</a></span></div>
 		<p class="lede">Who takes office in ${h(stateName(st))} in January 2027, what they ran on, what they say they'll do first, how voters feel about it, and where they stand on health coverage.</p>
+		${st === "TX" ? `<p><a class="btn" href="#/texas/marijuana">The path to legal marijuana in Texas: routes, vote counts, the member matrix and the money →</a></p>` : ""}
 		${groups.map(([title, test]) => { const xs = people.filter(test); return xs.length ? `<div class="section-title"><h2>${h(title)}</h2><span>${xs.length}</span></div><div class="fgrid">${xs.map(card).join("")}</div>` : ""; }).join("")}
 		${tracker}
 		<div class="section-title"><h2>Timeline</h2><span>Everyone's dated statements, newest first</span></div>

@@ -518,3 +518,30 @@ table.mx tbody tr:hover { background: var(--surface-2); }
 .mx-date { color: var(--ink-3); font-size: calc(12px * var(--ts-all) * var(--ts-small)); }
 .mx-tag { display: inline-block; min-width: 44px; text-align: center; padding: 2px 10px; border-radius: 999px; font-weight: 700; text-decoration: none; color: #fff; }
 .mx-tag-yes { background: var(--s-supports); } .mx-tag-no { background: var(--s-unknown); color: var(--ink); }
+/* Texas marijuana pathway (#/texas/marijuana) */
+:root { --mj-for: var(--s-supports); --mj-lean_for: color-mix(in srgb, var(--s-supports) 45%, var(--surface)); --mj-none: var(--s-unknown); --mj-mixed: var(--s-unclear);
+	--mj-lean_against: color-mix(in srgb, var(--s-opposes) 45%, var(--surface)); --mj-against: var(--s-opposes); }
+.c-mj-for { background: var(--mj-for); } .c-mj-lean_for { background: var(--mj-lean_for); } .c-mj-none { background: var(--mj-none); } .c-mj-mixed { background: var(--mj-mixed); }
+.c-mj-lean_against { background: var(--mj-lean_against); } .c-mj-against { background: var(--mj-against); }
+.mj-tally, .mj-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 10px; }
+.mjpage .fcard h3 { font: 700 calc(18px * var(--ts-all))/1.25 var(--serif); margin: 2px 0 8px; }
+.mjpage .fcard h3 small { font: 400 calc(12.5px * var(--ts-all) * var(--ts-small)) var(--sans); color: var(--ink-3); }
+.mjpage .fcard p { margin: 6px 0; }
+.mj-bar { position: relative; display: flex; height: 22px; border-radius: 5px; overflow: visible; margin: 26px 0 8px; background: var(--surface-2); }
+.mj-bar i { display: block; height: 100%; } .mj-bar i:first-child { border-radius: 5px 0 0 5px; } .mj-bar i:last-of-type { border-radius: 0 5px 5px 0; }
+.mj-bar u { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--ink); text-decoration: none; }
+.mj-bar u span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: calc(11px * var(--ts-all) * var(--ts-small)); color: var(--ink-2); padding-bottom: 1px; }
+.mj-marks { margin: 0 0 8px; }
+.mj-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: calc(12.5px * var(--ts-all) * var(--ts-small)); color: var(--ink-2); }
+.mj-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.mj-steps { margin: 6px 0; padding-left: 20px; } .mj-steps li { margin-bottom: 4px; }
+.mj-y { color: var(--s-supports); font-weight: 700; } .mj-n { color: var(--s-opposes); font-weight: 700; }
+table.mj th.c, table.mj td.c { text-align: center; }
+table.mj thead th { white-space: normal; max-width: 92px; vertical-align: bottom; }
+table.mj tr.open { background: var(--surface-2); }
+table.mj tr.mj-detail { cursor: default; } table.mj tr.mj-detail:hover { background: none; }
+table.mj tr.mj-detail td { white-space: normal; background: var(--surface); }
+.mj-ev { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; max-width: min(1100px, 92vw); }
+.mj-ev .prio { margin-bottom: 10px; }
+.mj-odds { color: var(--ink-2); font-size: calc(13px * var(--ts-all) * var(--ts-small)); }
+.mjpage details > summary { cursor: pointer; color: var(--ink-2); font-weight: 600; margin: 8px 0; }
