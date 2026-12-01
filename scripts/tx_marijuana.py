@@ -427,7 +427,8 @@ for fid, ps in claims.items():
         mine[ps[0]["id"]].append(fid)
 
 # On the roster as a sitting legislator but elected to another office in November 2026.
-LEAVING = {"Nathan Johnson": "Attorney general-elect; leaves the Senate in January 2027 and the seat is filled by special election"}
+LEAVING = {"Nathan Johnson": "Attorney general-elect; leaves the Senate in January 2027 and the seat is filled by special election",
+           "Sarah Eckhardt": "Comptroller-elect; leaves the Senate in January 2027 and the seat is filled by special election"}
 out_members = []
 for p in members:
     r, cells, score, used = rate(why.get(p["id"], []))
