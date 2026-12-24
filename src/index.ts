@@ -852,9 +852,24 @@ async function changesFeed(req, env) {
 	return new Response(xml, { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=300" } });
 }
 
+// ---------------------------------------------------------------- /sitemap.xml
+// The other views are #/ addresses, which search engines read as the front page, so only / and /p/<id> are listed.
+async function sitemap(env) {
+	const origin = "https://whostandsintheway.com";
+	const rows = (await env.DB.prepare("SELECT id FROM politicians ORDER BY id").all()).results;
+	const urls = ["/", ...rows.map((p) => `/p/${encodeURIComponent(p.id)}`)].map((path) => `<url><loc>${esc(origin + path)}</loc></url>`).join("\n");
+	return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+		{ headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
+}
+
 export default {
 	async fetch(req, env, ctx) {
 		const url = new URL(req.url);
+		if (url.pathname === "/sitemap.xml") {
+			ready ??= init(env.DB).catch((e) => { ready = null; throw e; });
+			await ready;
+			return sitemap(env);
+		}
 		if (url.pathname === "/changes.xml") {
 			ready ??= init(env.DB).catch((e) => { ready = null; throw e; });
 			await ready;
