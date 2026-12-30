@@ -20,6 +20,6 @@
 	},
 	"dependencies": {
 		"@resvg/resvg-wasm": "^2.6.2",
-		"satori": "^0.18.4"
+		"satori": "^0.67.1"
 	}
 }
